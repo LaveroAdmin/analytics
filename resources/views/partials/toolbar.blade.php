@@ -10,7 +10,7 @@
     $baseQuery = request()->except(['preset', 'from', 'to', 'mode', 'strategy']);
 @endphp
 
-<div class="anl-toolbar">
+<div class="la-toolbar anl-toolbar">
     <form method="GET" action="{{ url()->current() }}" class="anl-toolbar-row">
         @foreach($baseQuery as $k => $v)
             @if(is_scalar($v))
@@ -18,42 +18,42 @@
             @endif
         @endforeach
 
-        <div class="anl-toolbar-group">
-            <div class="btn-group btn-group-sm anl-btn-group-full" role="group" aria-label="{{ trans('lavero-admin-analytics::analytics.period') }}">
+        <div class="la-toolbar-group anl-toolbar-group">
+            <div class="la-segmented anl-btn-group-full" role="group" aria-label="{{ trans('lavero-admin-analytics::analytics.period') }}">
                 @foreach($presets as $days)
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->except(['from', 'to']), ['preset' => $days])) }}"
-                       class="btn {{ $activePreset === (string) $days ? 'btn-primary' : 'btn-outline-secondary' }}">
+                       class="la-segmented__item {{ $activePreset === (string) $days ? 'is-active' : '' }}">
                         {{ $days }}{{ trans('lavero-admin-analytics::analytics.days_short') }}
                     </a>
                 @endforeach
             </div>
 
-            <div class="anl-date-range">
-                <input type="date" name="from" value="{{ $period['from'] ?? '' }}" class="form-control form-control-sm" aria-label="From">
+            <div class="la-date-range anl-date-range">
+                <input type="date" name="from" value="{{ $period['from'] ?? '' }}" class="form-control form-control-sm la-tabular" aria-label="From">
                 <span class="text-muted small anl-date-sep">–</span>
-                <input type="date" name="to" value="{{ $period['to'] ?? '' }}" class="form-control form-control-sm" aria-label="To">
+                <input type="date" name="to" value="{{ $period['to'] ?? '' }}" class="form-control form-control-sm la-tabular" aria-label="To">
                 <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">{{ trans('lavero-admin-analytics::analytics.apply') }}</button>
             </div>
         </div>
 
-        <div class="anl-toolbar-group">
+        <div class="la-toolbar-group anl-toolbar-group">
             @if($showModes)
-                <div class="btn-group btn-group-sm anl-btn-group-full" role="group" aria-label="Provider Mode">
+                <div class="la-segmented anl-btn-group-full" role="group" aria-label="Provider Mode">
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'combined'])) }}"
-                       class="btn {{ $activeMode === 'combined' ? 'btn-success' : 'btn-outline-secondary' }}">
-                        {{ trans('lavero-admin-analytics::analytics.mode_combined') }}
+                       class="la-segmented__item {{ $activeMode === 'combined' ? 'is-active' : '' }}">
+                        <span class="la-dot la-dot--combined"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'compare'])) }}"
-                       class="btn {{ $activeMode === 'compare' ? 'btn-dark' : 'btn-outline-secondary' }}">
-                        {{ trans('lavero-admin-analytics::analytics.mode_compare') }}
+                       class="la-segmented__item {{ $activeMode === 'compare' ? 'is-active' : '' }}">
+                        <span class="la-dot la-dot--compare"></span>{{ trans('lavero-admin-analytics::analytics.mode_compare') }}
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'yandex'])) }}"
-                       class="btn {{ $activeMode === 'yandex' ? 'anl-badge-ym' : 'btn-outline-secondary' }}">
-                        YM
+                       class="la-segmented__item {{ $activeMode === 'yandex' ? 'is-active' : '' }}">
+                        <span class="la-dot la-dot--ym"></span>YM
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'google'])) }}"
-                       class="btn {{ $activeMode === 'google' ? 'anl-badge-ga' : 'btn-outline-secondary' }}">
-                        GA4
+                       class="la-segmented__item {{ $activeMode === 'google' ? 'is-active' : '' }}">
+                        <span class="la-dot la-dot--ga"></span>GA4
                     </a>
                 </div>
             @endif
@@ -69,7 +69,7 @@
                 @endif
 
                 @if($lastSyncMeta)
-                    <span class="small text-muted tabular-nums d-none d-xxl-inline">{{ $lastSyncMeta }}</span>
+                    <span class="small text-muted la-tabular d-none d-xxl-inline">{{ $lastSyncMeta }}</span>
                 @endif
 
                 <button type="button"

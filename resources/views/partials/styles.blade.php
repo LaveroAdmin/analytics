@@ -209,37 +209,32 @@
 
     /* Toolbar */
     .anl-toolbar {
-        background-color: var(--card-bg, #ffffff);
-        border: 1px solid var(--border-color, #e2e8f0);
-        border-radius: 10px;
-        padding: 0.85rem 1rem;
-        margin-bottom: 1.25rem;
+        display: block;
     }
     .anl-toolbar-row {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 0.65rem 0.85rem;
     }
     .anl-toolbar-group {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.6rem;
-    }
-    .anl-date-range {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-wrap: nowrap;
+        gap: 0.55rem;
     }
     .anl-date-range input[type="date"] {
-        width: 140px;
+        width: 138px;
         min-width: 0;
+        height: 32px;
     }
-    .anl-btn-group-full {
+    .anl-toolbar-actions > .form-select,
+    .anl-toolbar-actions > .btn,
+    .anl-date-range > .btn {
+        height: 32px;
         display: inline-flex;
+        align-items: center;
     }
 
     /* Scrollable pills on narrow viewports */
@@ -541,46 +536,20 @@
         overflow: hidden;
     }
 
-    /* v1.4.0 Dashboard Polish (bespredel.name style) */
+    /* v1.4.0 Dashboard Polish harmonized with Design Kit */
     .anl-hub .card {
-        border: 1px solid var(--border-color, #e2e8f0);
-        border-radius: 12px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        border: 1px solid var(--la-border, #e2e8f0);
+        border-radius: var(--la-radius-lg, 10px);
+        box-shadow: var(--la-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
     }
     .tabular-nums {
         font-variant-numeric: tabular-nums;
     }
-    .anl-subnav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.4rem;
-        align-items: center;
-    }
-    .anl-subnav-btn {
-        background-color: var(--card-bg, #ffffff);
-        border-color: var(--border-color, #e2e8f0);
-        color: var(--text-color, #334155);
-        font-weight: 500;
-        border-radius: 8px;
-        white-space: nowrap;
-        padding: 0.38rem 0.78rem;
-    }
-    .anl-subnav-btn:hover {
-        background-color: var(--code-bg, #f8fafc);
-        color: var(--text-color, #0f172a);
-        border-color: #cbd5e1;
-    }
-    .anl-subnav-btn--active {
-        border-radius: 8px;
-        white-space: nowrap;
-        font-weight: 600;
-        padding: 0.38rem 0.82rem;
-    }
     .anl-kpi {
-        border: 1px solid var(--border-color, #e2e8f0);
-        border-radius: 12px;
-        background: var(--card-bg, #ffffff);
-        padding: 0.9rem 1rem;
+        border: 1px solid var(--la-border, #e2e8f0);
+        border-radius: var(--la-radius-lg, 10px);
+        background: var(--la-surface, #ffffff);
+        padding: 0.95rem 1.1rem;
         height: 100%;
         display: flex;
         flex-direction: column;
@@ -588,9 +557,9 @@
         transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
     .anl-kpi:hover {
-        border-color: #84cc16;
+        border-color: var(--la-primary-active, #84cc16);
         transform: translateY(-1px);
-        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+        box-shadow: var(--la-shadow-md, 0 6px 16px rgba(15, 23, 42, 0.06));
     }
     .anl-kpi__top {
         display: flex;
@@ -670,32 +639,34 @@
     .anl-metric-pills {
         display: inline-flex;
         flex-wrap: wrap;
-        gap: 0.2rem;
-        background: var(--code-bg, #f1f5f9);
-        padding: 0.2rem;
-        border-radius: 8px;
-        border: 1px solid var(--border-color, #e2e8f0);
+        gap: 2px;
+        background: var(--la-track-bg, #f1f5f9);
+        padding: 3px;
+        border-radius: var(--la-radius-md, 8px);
+        border: 1px solid var(--la-border, #e2e8f0);
     }
     .anl-metric-pills button {
         appearance: none;
-        border: 0;
+        border: 1px solid transparent;
         background: transparent;
-        color: var(--text-muted, #64748b);
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0.26rem 0.62rem;
-        border-radius: 6px;
+        color: var(--la-text-secondary, #64748b);
+        font-size: 0.76rem;
+        font-weight: 500;
+        padding: 0.26rem 0.65rem;
+        border-radius: var(--la-radius-sm, 6px);
         cursor: pointer;
         white-space: nowrap;
-        transition: background-color 0.15s ease, color 0.15s ease;
+        transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     .anl-metric-pills button:hover {
-        color: var(--text-color, #0f172a);
+        color: var(--la-text-strong, #0f172a);
     }
     .anl-metric-pills button.active {
-        background: var(--card-bg, #ffffff);
-        color: var(--text-color, #0f172a);
-        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        background: var(--la-track-active-bg, #ffffff);
+        border-color: var(--la-track-active-border, #cbd5e1);
+        color: var(--la-text-strong, #0f172a);
+        font-weight: 600;
+        box-shadow: var(--la-shadow-xs, 0 1px 2px rgba(15, 23, 42, 0.08));
     }
     .anl-bar-track {
         height: 6px;

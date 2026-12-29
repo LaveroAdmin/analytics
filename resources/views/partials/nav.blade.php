@@ -12,11 +12,11 @@
     ];
 @endphp
 
-<nav class="anl-subnav mb-3" aria-label="{{ trans('lavero-admin-analytics::analytics.menu_parent') }}">
+<nav class="la-subnav anl-subnav mb-3" aria-label="{{ trans('lavero-admin-analytics::analytics.menu_parent') }}">
     @foreach($navItems as $key => $item)
         <a href="{{ $item['url'] }}"
-           class="btn btn-sm {{ $activeNav === $key ? 'btn-primary anl-subnav-btn--active' : 'btn-outline-secondary anl-subnav-btn' }}">
-            <i class="{{ $item['icon'] }} me-1"></i><span>{{ $item['label'] }}</span>
+           class="la-subnav__item {{ $activeNav === $key ? 'is-active' : '' }}">
+            <i class="{{ $item['icon'] }}"></i><span>{{ $item['label'] }}</span>
         </a>
     @endforeach
 </nav>
