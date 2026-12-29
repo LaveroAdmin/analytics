@@ -1,0 +1,127 @@
+# Analytics (Yandex & Google) for LaveroAdmin
+
+Full-featured Yandex Metrika and Google Analytics 4 (GA4/GTM) integration for LaveroAdmin with combined metrics, provider comparison, automated insights, and Eloquent content correlation.
+
+## Requirements
+
+- PHP >= 8.1 with `ext-openssl`
+- Laravel: ^10.0 | ^11.0 | ^12.0 | ^13.0
+- `laveroadmin/laveroadmin`: `^1.0`
+
+## Installation
+
+```bash
+composer require laveroadmin/analytics
+php artisan migrate
+php artisan admin:import analytics
+```
+
+## Features
+
+- **Pure-PHP API Sync (Zero Heavy SDKs):** Direct REST integration with Yandex Metrika Reporting/Management API v1 and Google Analytics Data API v1beta (RS256 JWT Service Account or OAuth2 Refresh Token)
+- **Combined & Comparative Analytics:** View combined metrics (`smart`, `average`, `sum`, `primary_fallback`), side-by-side YM vs GA4 discrepancy matrices, coverage audit, Site Health Score (0–100), and automated insights
+- **Content Correlation:** Map any Eloquent model (`Post`, `Product`, `Page`) to synced page metrics, spot zero-traffic and high-bounce content, and surface optional SEO status badges from `laveroadmin/seo`
+- **Unified Traffic, Audience & Goals:** Normalized channel/device taxonomy across both providers, UTM campaigns, Yandex search phrases, geography, and unified conversion goals with Yandex goal import
+- **Tracking Script Injection & Unified JS Bridge:** Auto-inject Yandex Metrika, GA4 `gtag.js`, and GTM snippets (or place `@analyticsScripts` / `@analyticsBody` manually) with admin/IP/path/DNT exclusions and `window.LaveroAnalytics`
+- **Chart Annotations & Dashboard Widgets:** Release/SEO/campaign markers on SVG charts, `Analytics::dashboardWidget()`, `HasAnalyticsColumns` controller trait, `HasAnalytics` model trait, and Form `topPanel()` metrics bar
+- **Encrypted Credentials & Redacted Logs:** API tokens and Google Service Account JSON are encrypted at rest via `Crypt::encryptString()` and masked in UI/logs
+- **Full Localization:** English and Russian (`en` / `ru`)
+
+## Configuration
+
+Optional settings in `config/admin.php`:
+
+```php
+'extensions' => [
+    'analytics' => [
+        'enable'          => true,
+        'auto_middleware' => true,
+    ],
+],
+```
+
+Configure Yandex Metrika Counter ID, OAuth token, GA4 Measurement/GTM/Property IDs, Service Account JSON, combined strategy, and exclusion rules under **Analytics -> Settings & Sync**.
+
+## Usage
+
+### Blade Directives (Optional when auto-injection is disabled)
+
+```blade
+<head>
+    @analyticsScripts
+</head>
+<body>
+    @analyticsBody
+</body>
+```
+
+### Artisan Commands
+
+```bash
+php artisan analytics:sync --days=30
+php artisan analytics:sync --provider=yandex --from=2026-12-01 --to=2026-12-28
+php artisan analytics:match-content
+php artisan analytics:prune --days=400
+```
+
+Schedule automatic syncing in `routes/console.php`:
+
+```php
+Schedule::command('analytics:sync')->hourly();
+```
+
+### Content Sources & Controller Integration
+
+```php
+use LaveroAdmin\Admin\Analytics\Analytics;
+
+// In AppServiceProvider::boot():
+Analytics::registerContentSource('posts', [
+    'label'              => 'Blog Posts',
+    'model_class'        => \App\Models\Post::class,
+    'url_pattern'        => '/blog/{slug}',
+    'title_column'       => 'title',
+    'date_column'        => 'published_at',
+    'status_column'      => 'is_published',
+    'status_value'       => '1',
+    'admin_edit_pattern' => 'posts/{id}/edit',
+]);
+```
+
+Attach views column, Detail card, and Form summary panel to any `AdminController`:
+
+```php
+use LaveroAdmin\Admin\Analytics\Traits\HasAnalyticsColumns;
+
+class PostController extends AdminController
+{
+    use HasAnalyticsColumns;
+}
+```
+
+Or attach manually:
+
+```php
+$grid->analytics();
+$show->field('id', 'Analytics')->analytics(30);
+Analytics::attachForm($form, 30);
+```
+
+### Unified Events & Goals
+
+```javascript
+window.LaveroAnalytics.goal('lead_form', { value: 100 });
+window.LaveroAnalytics.event('cta_click', { location: 'hero' });
+```
+
+```php
+analytics()->reachGoal('purchase', ['value' => 4500]);
+```
+
+## Documentation
+
+Full documentation is available at [docs/extensions/analytics.md](https://github.com/LaveroAdmin/docs/blob/master/extensions/analytics.md).
+
+## License
+
+The MIT License (MIT). See [LICENSE](LICENSE).
