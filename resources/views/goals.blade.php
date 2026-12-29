@@ -1,85 +1,136 @@
 @include('lavero-admin-analytics::partials.styles')
-@include('lavero-admin-analytics::partials.toolbar', [
-    'period'       => $report['period'],
-    'mode'         => $report['mode'],
-    'strategy'     => $report['strategy'],
-    'showStrategy' => false,
-])
+@include('lavero-admin-analytics::partials.nav', ['active' => 'goals'])
 
-<div class="row g-3 mb-3">
-    <div class="col-12 col-md-4">
-        <div class="card anl-kpi-card h-100"><div class="card-body">
-            <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.kpi_conversions') }}</div>
-            <div class="fs-3 fw-bold">{{ number_format((int) $report['total_conversions']) }}</div>
-        </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card anl-kpi-card h-100"><div class="card-body">
-            <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.overall_cr') }}</div>
-            <div class="fs-3 fw-bold text-success">{{ number_format((float) $report['overall_cr'], 2) }}%</div>
-            <div class="small text-muted">{{ trans('lavero-admin-analytics::analytics.kpi_visits') }}: {{ number_format((int) $report['total_visits']) }}</div>
-        </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-        <div class="card anl-kpi-card h-100"><div class="card-body">
-            <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.kpi_revenue') }}</div>
-            <div class="fs-3 fw-bold">{{ number_format((float) $report['total_revenue'], 2) }} {{ \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getValue('currency', 'RUB') }}</div>
-        </div></div>
-    </div>
-</div>
+@php
+    use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
+    use LaveroAdmin\Admin\Analytics\Support\AnalyticsUi;
 
-<div class="card anl-card mb-3">
-    <div class="card-header">
-        <h5 class="card-title"><i class="icon-bullseye text-primary"></i>{{ trans('lavero-admin-analytics::analytics.goals_performance') }}</h5>
+    $currency = AnalyticsSetting::getValue('currency', 'RUB');
+    $discThreshold = (float) AnalyticsSetting::getInt('discrepancy_threshold', 20);
+    $goalsChartItems = array_map(static fn ($g) => [
+        'label' => $g['name'],
+        'value' => (int) $g['combined'],
+        'ym'    => (int) $g['yandex'],
+        'ga'    => (int) $g['google'],
+    ], array_slice(array_filter($report['goals'], static fn ($g) => ($g['combined'] > 0 || $g['yandex'] > 0 || $g['google'] > 0)), 0, 8));
+
+    $goalsBarCfg = [
+        'compare'   => $report['mode'] === 'compare',
+        'emptyText' => trans('lavero-admin-analytics::analytics.no_goals_yet'),
+        'items'     => array_values($goalsChartItems),
+    ];
+
+    $maxGoalCr = 0.01;
+    foreach ($report['goals'] as $g) {
+        if ((float) ($g['conversion_rate'] ?? 0) > $maxGoalCr) {
+            $maxGoalCr = (float) $g['conversion_rate'];
+        }
+    }
+@endphp
+
+<div class="anl-hub">
+    @include('lavero-admin-analytics::partials.toolbar', [
+        'period'       => $report['period'],
+        'mode'         => $report['mode'],
+        'strategy'     => $report['strategy'],
+        'showStrategy' => false,
+    ])
+
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-md-4">
+            <div class="anl-kpi">
+                <div class="anl-kpi__label">{{ trans('lavero-admin-analytics::analytics.kpi_conversions') }}</div>
+                <div class="anl-kpi__value">{{ AnalyticsUi::formatInt($report['total_conversions']) }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="anl-kpi">
+                <div class="anl-kpi__label">{{ trans('lavero-admin-analytics::analytics.overall_cr') }}</div>
+                <div class="anl-kpi__value text-success">{{ AnalyticsUi::formatPercent($report['overall_cr'], 2) }}</div>
+                <div class="anl-kpi__meta">{{ trans('lavero-admin-analytics::analytics.kpi_visits') }}: {{ AnalyticsUi::formatInt($report['total_visits']) }}</div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="anl-kpi">
+                <div class="anl-kpi__label">{{ trans('lavero-admin-analytics::analytics.kpi_revenue') }}</div>
+                <div class="anl-kpi__value">{{ AnalyticsUi::formatFloat($report['total_revenue'], 2) }} {{ $currency }}</div>
+            </div>
+        </div>
     </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0 anl-table">
-                <thead>
-                <tr>
-                    <th>{{ trans('lavero-admin-analytics::analytics.goal_name') }}</th>
-                    <th class="text-end">{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</th>
-                    <th class="text-end"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
-                    <th class="text-end"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
-                    <th class="text-end">CR</th>
-                    <th class="text-end">{{ trans('lavero-admin-analytics::analytics.kpi_revenue') }}</th>
-                    <th class="text-end">{{ trans('lavero-admin-analytics::analytics.discrepancy') }}</th>
-                </tr>
-                </thead>
-                <tbody>
-                @forelse($report['goals'] as $g)
-                    <tr>
-                        <td>
-                            <div class="fw-semibold">{{ $g['name'] }}</div>
-                            <div class="small text-muted">
-                                <code>{{ $g['slug'] }}</code>
-                                @if($g['yandex_goal_id']) · YM: {{ $g['yandex_goal_id'] }} @endif
-                                @if($g['ga4_event_name']) · GA4: {{ $g['ga4_event_name'] }} @endif
-                            </div>
-                        </td>
-                        <td class="text-end fw-bold">{{ number_format((int) $g['combined']) }}</td>
-                        <td class="text-end text-muted">{{ number_format((int) $g['yandex']) }}</td>
-                        <td class="text-end text-muted">{{ number_format((int) $g['google']) }}</td>
-                        <td class="text-end">{{ number_format((float) $g['conversion_rate'], 2) }}%</td>
-                        <td class="text-end">{{ number_format((float) $g['revenue'], 2) }}</td>
-                        <td class="text-end">
-                            @if($g['yandex'] > 0 && $g['google'] > 0)
-                                @php $discThreshold = (float) \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('discrepancy_threshold', 20); @endphp
-                                <span class="badge {{ $g['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
-                                    {{ number_format((float) $g['discrepancy'], 1) }}%
-                                </span>
-                            @else
-                                <span class="text-muted small">—</span>
-                            @endif
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">{{ trans('lavero-admin-analytics::analytics.no_goals_yet') }}</td>
-                    </tr>
-                @endforelse
-                </tbody>
-            </table>
+
+    @if(!empty($goalsChartItems))
+        <div class="card anl-card mb-3">
+            <div class="card-header">
+                <span class="anl-card-head-title"><i class="icon-chart-bar text-primary"></i>{{ trans('lavero-admin-analytics::analytics.top_goals_chart') }}</span>
+            </div>
+            <div class="card-body">
+                <div data-anl-chart="bars" data-chart='@json($goalsBarCfg)'></div>
+            </div>
+        </div>
+    @endif
+
+    <div class="card anl-card mb-3">
+        <div class="card-header">
+            <span class="anl-card-head-title"><i class="icon-bullseye text-primary"></i>{{ trans('lavero-admin-analytics::analytics.goals_performance') }}</span>
+            <div class="d-flex align-items-center gap-2">
+                @if(count($report['goals']) > 5)
+                    <input type="search" class="form-control form-control-sm anl-table-search" data-anl-table-filter="#anl-tbl-goals" placeholder="{{ trans('lavero-admin-analytics::analytics.search_table_placeholder') }}">
+                @endif
+                <span class="badge anl-badge-neutral tabular-nums" data-anl-table-count="#anl-tbl-goals">{{ count($report['goals']) }}</span>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @if(empty($report['goals']))
+                {!! AnalyticsUi::emptyState('icon-bullseye', trans('lavero-admin-analytics::analytics.no_goals_yet')) !!}
+            @else
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 anl-table" id="anl-tbl-goals">
+                        <thead>
+                        <tr>
+                            <th data-anl-sort="text">{{ trans('lavero-admin-analytics::analytics.goal_name') }}</th>
+                            <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</th>
+                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
+                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
+                            <th class="text-end" data-anl-sort="num" style="min-width:110px;">CR</th>
+                            <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_revenue') }}</th>
+                            <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.discrepancy') }}</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        @foreach($report['goals'] as $g)
+                            @php $cr = (float) ($g['conversion_rate'] ?? 0); @endphp
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ $g['name'] }}</div>
+                                    <div class="small text-muted">
+                                        <code>{{ $g['slug'] }}</code>
+                                        @if($g['yandex_goal_id']) · YM: {{ $g['yandex_goal_id'] }} @endif
+                                        @if($g['ga4_event_name']) · GA4: {{ $g['ga4_event_name'] }} @endif
+                                    </div>
+                                </td>
+                                <td class="text-end fw-bold tabular-nums" data-anl-val="{{ (int) $g['combined'] }}">{{ AnalyticsUi::formatInt($g['combined']) }}</td>
+                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['yandex'] }}">{{ AnalyticsUi::formatInt($g['yandex']) }}</td>
+                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['google'] }}">{{ AnalyticsUi::formatInt($g['google']) }}</td>
+                                <td class="text-end tabular-nums" data-anl-val="{{ $cr }}">
+                                    <div class="mb-1">{{ AnalyticsUi::formatPercent($cr, 2) }}</div>
+                                    {!! AnalyticsUi::barTrack(($cr / $maxGoalCr) * 100, '#10B981') !!}
+                                </td>
+                                <td class="text-end tabular-nums" data-anl-val="{{ (float) $g['revenue'] }}">{{ AnalyticsUi::formatFloat($g['revenue'], 2) }}</td>
+                                <td class="text-end tabular-nums" data-anl-val="{{ (float) $g['discrepancy'] }}">
+                                    @if($g['yandex'] > 0 && $g['google'] > 0)
+                                        <span class="badge {{ $g['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
+                                            {{ AnalyticsUi::formatPercent($g['discrepancy']) }}
+                                        </span>
+                                    @else
+                                        <span class="text-muted small">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
     </div>
 </div>

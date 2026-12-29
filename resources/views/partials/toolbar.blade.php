@@ -5,6 +5,7 @@
     $showModes = $showModes ?? true;
     $showStrategy = $showStrategy ?? true;
     $exportUrl = $exportUrl ?? null;
+    $lastSyncMeta = $lastSyncMeta ?? null;
     $presets = [7, 14, 30, 90, 365];
     $baseQuery = request()->except(['preset', 'from', 'to', 'mode', 'strategy']);
 @endphp
@@ -67,13 +68,17 @@
                     </select>
                 @endif
 
+                @if($lastSyncMeta)
+                    <span class="small text-muted tabular-nums d-none d-xxl-inline">{{ $lastSyncMeta }}</span>
+                @endif
+
                 <button type="button"
                         class="btn btn-sm btn-primary text-nowrap"
                         data-anl-sync
                         data-sync-url="{{ route('analytics.sync') }}"
                         data-from="{{ $period['from'] ?? '' }}"
                         data-to="{{ $period['to'] ?? '' }}">
-                    <i class="icon-sync me-1"></i><span>{{ trans('lavero-admin-analytics::analytics.sync_now') }}</span>
+                    <i class="icon-sync me-1" data-anl-sync-icon></i><span>{{ trans('lavero-admin-analytics::analytics.sync_now') }}</span>
                 </button>
 
                 @if($exportUrl)

@@ -541,9 +541,337 @@
         overflow: hidden;
     }
 
+    /* v1.4.0 Dashboard Polish (bespredel.name style) */
+    .anl-hub .card {
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 12px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+    .anl-subnav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        align-items: center;
+    }
+    .anl-subnav-btn {
+        background-color: var(--card-bg, #ffffff);
+        border-color: var(--border-color, #e2e8f0);
+        color: var(--text-color, #334155);
+        font-weight: 500;
+        border-radius: 8px;
+        white-space: nowrap;
+        padding: 0.38rem 0.78rem;
+    }
+    .anl-subnav-btn:hover {
+        background-color: var(--code-bg, #f8fafc);
+        color: var(--text-color, #0f172a);
+        border-color: #cbd5e1;
+    }
+    .anl-subnav-btn--active {
+        border-radius: 8px;
+        white-space: nowrap;
+        font-weight: 600;
+        padding: 0.38rem 0.82rem;
+    }
+    .anl-kpi {
+        border: 1px solid var(--border-color, #e2e8f0);
+        border-radius: 12px;
+        background: var(--card-bg, #ffffff);
+        padding: 0.9rem 1rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .anl-kpi:hover {
+        border-color: #84cc16;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+    }
+    .anl-kpi__top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+        margin-bottom: 0.3rem;
+    }
+    .anl-kpi__label {
+        font-size: 0.71rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted, #64748b);
+        line-height: 1.25;
+    }
+    .anl-kpi__value {
+        font-size: 1.48rem;
+        font-weight: 700;
+        line-height: 1.15;
+        color: var(--text-color, #0f172a);
+        font-variant-numeric: tabular-nums;
+    }
+    .anl-kpi__meta {
+        margin-top: 0.4rem;
+        font-size: 0.75rem;
+        color: var(--text-muted, #64748b);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.4rem;
+        flex-wrap: wrap;
+    }
+    .anl-kpi__spark {
+        margin-top: 0.35rem;
+        line-height: 0;
+    }
+    .anl-kpi__spark svg {
+        width: 100%;
+        height: 28px;
+    }
+    .anl-delta {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.18rem;
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 0.12rem 0.42rem;
+        border-radius: 6px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        line-height: 1.3;
+    }
+    .anl-delta--good {
+        background-color: #ecfdf5;
+        color: #047857;
+    }
+    .anl-delta--bad {
+        background-color: #fef2f2;
+        color: #b91c1c;
+    }
+    .anl-delta--flat {
+        background-color: #f1f5f9;
+        color: #64748b;
+    }
+    .anl-card-head-title {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted, #64748b);
+        margin-bottom: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .anl-metric-pills {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.2rem;
+        background: var(--code-bg, #f1f5f9);
+        padding: 0.2rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-color, #e2e8f0);
+    }
+    .anl-metric-pills button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: var(--text-muted, #64748b);
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.26rem 0.62rem;
+        border-radius: 6px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .anl-metric-pills button:hover {
+        color: var(--text-color, #0f172a);
+    }
+    .anl-metric-pills button.active {
+        background: var(--card-bg, #ffffff);
+        color: var(--text-color, #0f172a);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .anl-bar-track {
+        height: 6px;
+        background: var(--border-color, #f1f5f9);
+        border-radius: 999px;
+        overflow: hidden;
+    }
+    .anl-bar-track > span {
+        display: block;
+        height: 100%;
+        background: #10B981;
+        border-radius: 999px;
+        transition: width 0.25s ease;
+    }
+    .anl-table thead th {
+        font-size: 0.71rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted, #64748b);
+        background-color: var(--code-bg, #f8fafc);
+        border-bottom: 1px solid var(--border-color, #e2e8f0);
+        white-space: nowrap;
+    }
+    .anl-table th[data-anl-sort] {
+        cursor: pointer;
+        user-select: none;
+    }
+    .anl-table th[data-anl-sort]:hover {
+        color: var(--text-color, #0f172a);
+    }
+    .anl-table th.anl-sort-asc::after {
+        content: ' ▲';
+        font-size: 0.62rem;
+        opacity: 0.75;
+    }
+    .anl-table th.anl-sort-desc::after {
+        content: ' ▼';
+        font-size: 0.62rem;
+        opacity: 0.75;
+    }
+    .anl-table-search {
+        width: 170px;
+        max-width: 100%;
+        font-size: 0.78rem;
+        padding: 0.22rem 0.55rem;
+    }
+    .anl-url-cell {
+        max-width: 340px;
+    }
+    .anl-tool-links {
+        vertical-align: middle;
+        opacity: 0.45;
+        transition: opacity 0.15s ease;
+    }
+    .anl-tool-links--visible,
+    tr:hover .anl-tool-links,
+    .anl-tool-links:hover {
+        opacity: 1;
+    }
+    .anl-tool-btn {
+        color: var(--text-muted, #64748b);
+        font-size: 0.74rem;
+        padding: 2px 4px;
+        border-radius: 5px;
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .anl-tool-btn:hover {
+        background-color: rgba(16, 185, 129, 0.12);
+        color: #047857;
+    }
+    .anl-empty__icon {
+        font-size: 1.75rem;
+        color: #94a3b8;
+    }
+    .anl-annotations {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        align-items: center;
+    }
+    .anl-ann-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.18rem 0.55rem;
+        border-radius: 6px;
+        font-size: 0.73rem;
+        font-weight: 500;
+        border: 1px solid var(--border-color, #e2e8f0);
+        background-color: var(--code-bg, #f8fafc);
+        color: var(--text-color, #334155);
+        text-decoration: none;
+    }
+    .anl-ann-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+    .anl-sparkline {
+        display: block;
+        flex-shrink: 0;
+    }
+    .anl-health-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+    }
+    .anl-health-bar-row {
+        display: grid;
+        grid-template-columns: 112px 1fr 40px;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.76rem;
+    }
+    .anl-chart-tooltip {
+        background-color: #0f172a;
+        color: #f8fafc;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        padding: 0.6rem 0.8rem;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.3);
+        font-variant-numeric: tabular-nums;
+    }
+    @keyframes anl-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    .anl-spin {
+        display: inline-block;
+        animation: anl-spin 0.8s linear infinite;
+    }
+
     /* Dark mode support */
+    [data-bs-theme="dark"] .anl-subnav-btn {
+        background-color: var(--card-bg, #1e293b);
+        color: #e2e8f0;
+    }
+    [data-bs-theme="dark"] .anl-subnav-btn:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+    }
+    [data-bs-theme="dark"] .anl-delta--good {
+        background-color: rgba(16, 185, 129, 0.2);
+        color: #6ee7b7;
+    }
+    [data-bs-theme="dark"] .anl-delta--bad {
+        background-color: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
+    }
+    [data-bs-theme="dark"] .anl-delta--flat {
+        background-color: #1e293b;
+        color: #94a3b8;
+    }
+    [data-bs-theme="dark"] .anl-metric-pills {
+        background: rgba(255, 255, 255, 0.05);
+    }
+    [data-bs-theme="dark"] .anl-metric-pills button.active {
+        background: rgba(255, 255, 255, 0.14);
+        color: #f8fafc;
+    }
+    [data-bs-theme="dark"] .anl-table thead th,
+    [data-bs-theme="dark"] .anl-ann-chip {
+        background-color: rgba(255, 255, 255, 0.04);
+        color: #cbd5e1;
+    }
+    [data-bs-theme="dark"] .anl-kpi:hover {
+        border-color: #84cc16;
+    }
+    [data-bs-theme="dark"] .anl-tool-btn:hover {
+        color: #6ee7b7;
+    }
     [data-bs-theme="dark"] .anl-chart-tooltip {
-        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+        background-color: #020617;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
     }
     [data-bs-theme="dark"] .anl-insight-item,
     [data-bs-theme="dark"] .anl-quick-paste,
@@ -695,6 +1023,19 @@
         }
         .anl-chart-wrap {
             min-height: 185px;
+        }
+        .anl-subnav {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            padding-bottom: 0.25rem;
+            scrollbar-width: thin;
+        }
+        .anl-table-search {
+            width: 100%;
+        }
+        .anl-kpi__value {
+            font-size: 1.25rem;
         }
     }
 

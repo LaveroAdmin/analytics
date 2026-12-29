@@ -3,12 +3,15 @@
     'use strict';
 
     var SVG_NS = 'http://www.w3.org/2000/svg';
+    var gradCounter = 0;
 
     function el(tag, attrs, text) {
         var node = document.createElementNS(SVG_NS, tag);
         if (attrs) {
             Object.keys(attrs).forEach(function (k) {
-                node.setAttribute(k, String(attrs[k]));
+                if (attrs[k] !== undefined && attrs[k] !== null && attrs[k] !== '') {
+                    node.setAttribute(k, String(attrs[k]));
+                }
             });
         }
         if (text !== undefined && text !== null) {
@@ -21,23 +24,82 @@
         return Number(v || 0).toLocaleString();
     }
 
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    function buildSmoothPath(points, minY, maxY) {
+        if (!points.length) return '';
+        if (points.length === 1) {
+            return 'M ' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
+        }
+        var d = 'M ' + points[0].x.toFixed(1) + ',' + points[0].y.toFixed(1);
+        for (var i = 0; i < points.length - 1; i++) {
+            var p0 = points[i === 0 ? i : i - 1];
+            var p1 = points[i];
+            var p2 = points[i + 1];
+            var p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+
+            var cp1x = p1.x + (p2.x - p0.x) / 6;
+            var cp1y = p1.y + (p2.y - p0.y) / 6;
+            var cp2x = p2.x - (p3.x - p1.x) / 6;
+            var cp2y = p2.y - (p3.y - p1.y) / 6;
+
+            // Clamp control points so smooth curves never overshoot below baseline or above peak.
+            cp1y = Math.max(minY, Math.min(maxY, cp1y));
+            cp2y = Math.max(minY, Math.min(maxY, cp2y));
+
+            d += ' C ' + cp1x.toFixed(1) + ',' + cp1y.toFixed(1)
+                + ' ' + cp2x.toFixed(1) + ',' + cp2y.toFixed(1)
+                + ' ' + p2.x.toFixed(1) + ',' + p2.y.toFixed(1);
+        }
+        return d;
+    }
+
+    function renderLegend(card, series) {
+        if (!card) return;
+        var legendEl = card.querySelector('[data-anl-chart-legend]');
+        if (!legendEl) return;
+        var html = '';
+        series.forEach(function (s) {
+            html += '<span class="text-nowrap"><span class="anl-legend-dot" style="background:'
+                + escapeHtml(s.color || '#10B981') + '"></span>' + escapeHtml(s.name || '') + '</span>';
+        });
+        legendEl.innerHTML = html;
+    }
+
     function renderLineChart(container) {
         var raw = container.getAttribute('data-chart');
         if (!raw) return;
         var cfg;
         try { cfg = JSON.parse(raw); } catch (e) { return; }
 
+        var card = container.closest('.anl-chart-card');
         var labels = cfg.labels || [];
-        var series = cfg.series || [];
-        var annotations = cfg.annotations || [];
+        var metricKey = container.getAttribute('data-active-metric') || cfg.defaultMetric || '';
+        var showPrev = container.getAttribute('data-show-prev');
+        var includePrev = showPrev === null ? true : showPrev === '1';
+
+        var rawSeries = (cfg.metrics && metricKey && Array.isArray(cfg.metrics[metricKey]))
+            ? cfg.metrics[metricKey]
+            : (cfg.series || []);
+
+        var series = rawSeries.filter(function (s) {
+            return includePrev || !s.isPrevious;
+        });
+
+        renderLegend(card, series);
+
         if (!labels.length || !series.length) {
-            container.innerHTML = '<div class="text-center text-muted py-5 small">' + (cfg.emptyText || 'No data') + '</div>';
+            container.innerHTML = '<div class="text-center text-muted py-5 small">' + escapeHtml(cfg.emptyText || 'No data') + '</div>';
             return;
         }
 
         var W = 820;
-        var H = parseInt(cfg.height || 260, 10);
-        var pad = { top: 20, right: 20, bottom: 34, left: 54 };
+        var H = parseInt(cfg.height || 270, 10);
+        var pad = { top: 22, right: 20, bottom: 34, left: 54 };
         var plotW = W - pad.left - pad.right;
         var plotH = H - pad.top - pad.bottom;
 
@@ -51,6 +113,8 @@
         maxVal = maxVal > 0 ? maxVal * 1.12 : 10;
 
         var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img' });
+        var defs = el('defs');
+        svg.appendChild(defs);
 
         // Horizontal grid lines + Y ticks
         var gridSteps = 4;
@@ -64,7 +128,7 @@
             }));
             svg.appendChild(el('text', {
                 x: pad.left - 8, y: gy + 4, 'text-anchor': 'end',
-                fill: 'var(--text-muted, #64748b)', 'font-size': 12
+                fill: 'var(--text-muted, #64748b)', 'font-size': 11.5
             }, fmtNum(tickVal)));
         }
 
@@ -77,18 +141,19 @@
             return pad.top + plotH - (Math.max(0, Number(v || 0)) / maxVal) * plotH;
         }
 
-        // X-axis labels (fewer ticks on narrow/mobile containers)
-        var maxTicks = (container.clientWidth && container.clientWidth < 480) ? 4 : 8;
+        // X-axis labels
+        var maxTicks = (container.clientWidth && container.clientWidth < 480) ? 4 : 9;
         var xStride = Math.max(1, Math.ceil(count / maxTicks));
         for (var xi = 0; xi < count; xi += xStride) {
-            var lbl = String(labels[xi]).slice(5); // MM-DD
+            var lbl = String(labels[xi]).slice(5);
             svg.appendChild(el('text', {
                 x: xAt(xi), y: H - 10, 'text-anchor': 'middle',
-                fill: 'var(--text-muted, #64748b)', 'font-size': 12
+                fill: 'var(--text-muted, #64748b)', 'font-size': 11.5
             }, lbl));
         }
 
-        // Annotations vertical markers
+        // Vertical annotation markers
+        var annotations = cfg.annotations || [];
         var annByDate = {};
         annotations.forEach(function (a) {
             if (!annByDate[a.date]) annByDate[a.date] = [];
@@ -100,47 +165,72 @@
                 var col = annByDate[dateStr][0].color || '#3b82f6';
                 svg.appendChild(el('line', {
                     x1: ax, y1: pad.top, x2: ax, y2: pad.top + plotH,
-                    stroke: col, 'stroke-width': 1.5, 'stroke-dasharray': '4,3', opacity: 0.75
+                    stroke: col, 'stroke-width': 1.4, 'stroke-dasharray': '4,3', opacity: 0.72
                 }));
                 svg.appendChild(el('circle', {
-                    cx: ax, cy: pad.top + 4, r: 4, fill: col, stroke: '#fff', 'stroke-width': 1
+                    cx: ax, cy: pad.top + 4, r: 4.5, fill: col, stroke: '#ffffff', 'stroke-width': 1.4
                 }));
             }
         });
 
-        // Series areas and lines
+        var minY = pad.top;
+        var maxY = pad.top + plotH;
+
+        // Smooth cubic-Bezier gradients and lines
         series.forEach(function (s) {
             var data = s.data || [];
             if (!data.length) return;
             var pts = data.map(function (v, idx) {
-                return xAt(idx).toFixed(1) + ',' + yAt(v).toFixed(1);
+                return { x: xAt(idx), y: yAt(v) };
             });
+            var linePath = buildSmoothPath(pts, minY, maxY);
+
             if (s.fill) {
-                var firstX = xAt(0).toFixed(1);
-                var lastX = xAt(data.length - 1).toFixed(1);
-                var baseY = (pad.top + plotH).toFixed(1);
-                var areaPath = 'M ' + firstX + ',' + baseY + ' L ' + pts.join(' L ') + ' L ' + lastX + ',' + baseY + ' Z';
-                svg.appendChild(el('path', {
-                    d: areaPath, fill: s.color, 'fill-opacity': s.fillOpacity || 0.12
-                }));
+                var gradId = 'anl-grad-' + (++gradCounter);
+                var grad = el('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' });
+                grad.appendChild(el('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': s.fillOpacity || 0.2 }));
+                grad.appendChild(el('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0.0 }));
+                defs.appendChild(grad);
+
+                var areaPath = linePath
+                    + ' L ' + pts[pts.length - 1].x.toFixed(1) + ',' + maxY.toFixed(1)
+                    + ' L ' + pts[0].x.toFixed(1) + ',' + maxY.toFixed(1) + ' Z';
+                svg.appendChild(el('path', { d: areaPath, fill: 'url(#' + gradId + ')' }));
             }
-            svg.appendChild(el('polyline', {
+
+            svg.appendChild(el('path', {
+                d: linePath,
                 fill: 'none',
                 stroke: s.color,
                 'stroke-width': s.width || 2.2,
                 'stroke-dasharray': s.dashed ? '5,4' : '',
                 'stroke-linejoin': 'round',
-                'stroke-linecap': 'round',
-                points: pts.join(' ')
+                'stroke-linecap': 'round'
             }));
+
+            if (pts.length === 1) {
+                svg.appendChild(el('circle', {
+                    cx: pts[0].x.toFixed(1), cy: pts[0].y.toFixed(1), r: 3.5,
+                    fill: s.color, stroke: '#ffffff', 'stroke-width': 1.5
+                }));
+            }
         });
 
-        // Hover crosshair
+        // Hover crosshair + focus dots
         var cross = el('line', {
             x1: 0, y1: pad.top, x2: 0, y2: pad.top + plotH,
-            stroke: 'var(--text-muted, #64748b)', 'stroke-width': 1, opacity: 0
+            stroke: 'var(--text-muted, #94a3b8)', 'stroke-width': 1, 'stroke-dasharray': '3,3', opacity: 0
         });
         svg.appendChild(cross);
+
+        var focusDots = series.map(function (s) {
+            var dot = el('circle', {
+                cx: 0, cy: 0, r: s.isPrevious ? 3.5 : 4.5,
+                fill: s.color, stroke: '#ffffff', 'stroke-width': 1.8, opacity: 0
+            });
+            svg.appendChild(dot);
+            return dot;
+        });
 
         var tooltip = document.createElement('div');
         tooltip.className = 'anl-chart-tooltip';
@@ -150,6 +240,7 @@
 
         function showAt(clientX) {
             var rect = svg.getBoundingClientRect();
+            if (!rect.width) return;
             var relX = ((clientX - rect.left) / rect.width) * W;
             var ratio = (relX - pad.left) / plotW;
             var idx = Math.round(ratio * (count - 1));
@@ -158,35 +249,38 @@
 
             cross.setAttribute('x1', cx);
             cross.setAttribute('x2', cx);
-            cross.setAttribute('opacity', 0.6);
+            cross.setAttribute('opacity', 0.75);
 
             var dateStr = labels[idx];
-            var html = '<div class="fw-semibold mb-1">' + dateStr + '</div>';
-            series.forEach(function (s) {
+            var html = '<div class="fw-semibold mb-1" style="opacity:0.9;">' + escapeHtml(dateStr) + '</div>';
+            series.forEach(function (s, sIdx) {
                 var val = (s.data || [])[idx] ?? 0;
-                html += '<div class="d-flex justify-content-between gap-3">'
-                    + '<span><span class="anl-legend-dot" style="background:' + s.color + '"></span>' + s.name + '</span>'
+                if (focusDots[sIdx]) {
+                    focusDots[sIdx].setAttribute('cx', cx.toFixed(1));
+                    focusDots[sIdx].setAttribute('cy', yAt(val).toFixed(1));
+                    focusDots[sIdx].setAttribute('opacity', 1);
+                }
+                html += '<div class="d-flex justify-content-between align-items-center gap-3">'
+                    + '<span class="text-nowrap"><span class="anl-legend-dot" style="background:' + escapeHtml(s.color) + '"></span>' + escapeHtml(s.name) + '</span>'
                     + '<strong>' + fmtNum(val) + '</strong></div>';
             });
             if (annByDate[dateStr]) {
                 annByDate[dateStr].forEach(function (a) {
-                    var safeTitle = String(a.title || '').replace(/[&<>"']/g, function (c) {
-                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-                    });
-                    html += '<div class="mt-1 pt-1 border-top small" style="color:' + (a.color || '#3b82f6') + '">⚑ ' + safeTitle + '</div>';
+                    html += '<div class="mt-1 pt-1 small" style="border-top:1px solid rgba(255,255,255,0.14);color:' + escapeHtml(a.color || '#60a5fa') + ';">⚑ ' + escapeHtml(a.title || '') + '</div>';
                 });
             }
 
             tooltip.innerHTML = html;
             tooltip.style.display = 'block';
             var leftPx = (cx / W) * rect.width;
-            var tipW = tooltip.offsetWidth || 160;
+            var tipW = tooltip.offsetWidth || 165;
             tooltip.style.left = (leftPx + 14 + tipW > rect.width ? Math.max(4, leftPx - tipW - 14) : leftPx + 14) + 'px';
             tooltip.style.top = '12px';
         }
 
         function hideTooltip() {
             cross.setAttribute('opacity', 0);
+            focusDots.forEach(function (d) { d.setAttribute('opacity', 0); });
             tooltip.style.display = 'none';
         }
 
@@ -211,7 +305,7 @@
 
         var items = cfg.items || [];
         if (!items.length) {
-            container.innerHTML = '<div class="text-center text-muted py-4 small">' + (cfg.emptyText || 'No data') + '</div>';
+            container.innerHTML = '<div class="text-center text-muted py-4 small">' + escapeHtml(cfg.emptyText || 'No data') + '</div>';
             return;
         }
 
@@ -228,13 +322,13 @@
         items.forEach(function (it) {
             var row = document.createElement('div');
             var top = document.createElement('div');
-            top.className = 'd-flex justify-content-between align-items-center small mb-1';
+            top.className = 'd-flex justify-content-between align-items-center small mb-1 gap-2';
             var lblSpan = document.createElement('span');
             lblSpan.className = 'text-truncate fw-medium';
-            lblSpan.style.maxWidth = '65%';
+            lblSpan.style.maxWidth = '62%';
             lblSpan.textContent = it.label || '';
             var valSpan = document.createElement('span');
-            valSpan.className = 'text-muted text-nowrap';
+            valSpan.className = 'text-muted text-nowrap tabular-nums';
             valSpan.textContent = cfg.compare
                 ? ('YM ' + fmtNum(it.ym) + ' / GA ' + fmtNum(it.ga))
                 : (fmtNum(it.value) + (it.share !== undefined ? ' (' + it.share + '%)' : ''));
@@ -244,25 +338,24 @@
 
             if (cfg.compare) {
                 var bar1 = document.createElement('div');
-                bar1.className = 'mb-1';
-                bar1.style.cssText = 'height:7px;border-radius:4px;background:var(--border-color,#e2e8f0);';
-                var f1 = document.createElement('div');
-                f1.style.cssText = 'height:100%;border-radius:4px;background:#FC3F1D;width:' + Math.max(0, Math.min(100, (Number(it.ym || 0) / max) * 100)).toFixed(1) + '%;';
+                bar1.className = 'anl-bar-track mb-1';
+                var f1 = document.createElement('span');
+                f1.style.cssText = 'background:#FC3F1D;width:' + Math.max(0, Math.min(100, (Number(it.ym || 0) / max) * 100)).toFixed(1) + '%;';
                 bar1.appendChild(f1);
 
                 var bar2 = document.createElement('div');
-                bar2.style.cssText = 'height:7px;border-radius:4px;background:var(--border-color,#e2e8f0);';
-                var f2 = document.createElement('div');
-                f2.style.cssText = 'height:100%;border-radius:4px;background:#4285F4;width:' + Math.max(0, Math.min(100, (Number(it.ga || 0) / max) * 100)).toFixed(1) + '%;';
+                bar2.className = 'anl-bar-track';
+                var f2 = document.createElement('span');
+                f2.style.cssText = 'background:#4285F4;width:' + Math.max(0, Math.min(100, (Number(it.ga || 0) / max) * 100)).toFixed(1) + '%;';
                 bar2.appendChild(f2);
 
                 row.appendChild(bar1);
                 row.appendChild(bar2);
             } else {
                 var bar = document.createElement('div');
-                bar.style.cssText = 'height:9px;border-radius:5px;background:var(--border-color,#e2e8f0);';
-                var fill = document.createElement('div');
-                fill.style.cssText = 'height:100%;border-radius:5px;background:' + (it.color || '#10B981') + ';width:' + Math.max(0, Math.min(100, (Number(it.value || 0) / max) * 100)).toFixed(1) + '%;';
+                bar.className = 'anl-bar-track';
+                var fill = document.createElement('span');
+                fill.style.cssText = 'background:' + (it.color || '#10B981') + ';width:' + Math.max(0, Math.min(100, (Number(it.value || 0) / max) * 100)).toFixed(1) + '%;';
                 bar.appendChild(fill);
                 row.appendChild(bar);
             }
@@ -283,13 +376,14 @@
         var items = (cfg.items || []).filter(function (i) { return Number(i.value || 0) > 0; });
         var total = items.reduce(function (sum, i) { return sum + Number(i.value || 0); }, 0);
         if (!items.length || total <= 0) {
-            container.innerHTML = '<div class="text-center text-muted py-4 small">' + (cfg.emptyText || 'No data') + '</div>';
+            container.innerHTML = '<div class="text-center text-muted py-4 small">' + escapeHtml(cfg.emptyText || 'No data') + '</div>';
             return;
         }
 
         var palette = ['#10B981', '#4285F4', '#FC3F1D', '#f59e0b', '#8b5cf6', '#06b6d4', '#64748b'];
-        var size = 148;
-        var r = 54;
+        var size = parseInt(cfg.size || 144, 10);
+        var strokeW = parseInt(cfg.stroke || 18, 10);
+        var r = (size / 2) - (strokeW / 2) - 4;
         var cx = size / 2;
         var cy = size / 2;
         var circ = 2 * Math.PI * r;
@@ -301,7 +395,7 @@
             var seg = (val / total) * circ;
             var col = it.color || palette[idx % palette.length];
             svg.appendChild(el('circle', {
-                cx: cx, cy: cy, r: r, fill: 'none', stroke: col, 'stroke-width': 20,
+                cx: cx, cy: cy, r: r, fill: 'none', stroke: col, 'stroke-width': strokeW,
                 'stroke-dasharray': seg.toFixed(2) + ' ' + circ.toFixed(2),
                 'stroke-dashoffset': (-offset).toFixed(2),
                 transform: 'rotate(-90 ' + cx + ' ' + cy + ')'
@@ -329,7 +423,7 @@
             left.appendChild(dot);
             left.appendChild(document.createTextNode(it.label || ''));
             var right = document.createElement('strong');
-            right.className = 'text-nowrap';
+            right.className = 'text-nowrap tabular-nums';
             right.textContent = pct + '%';
             line.appendChild(left);
             line.appendChild(right);
@@ -345,22 +439,113 @@
         container.appendChild(flex);
     }
 
+    function bindChartControls(scope) {
+        scope.querySelectorAll('.anl-chart-card').forEach(function (card) {
+            if (card.getAttribute('data-anl-controls-bound') === '1') return;
+            card.setAttribute('data-anl-controls-bound', '1');
+
+            var chartEl = card.querySelector('[data-anl-chart="line"]');
+            if (!chartEl) return;
+
+            card.querySelectorAll('[data-anl-chart-metric]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var metric = btn.getAttribute('data-anl-chart-metric') || '';
+                    card.querySelectorAll('[data-anl-chart-metric]').forEach(function (b) {
+                        b.classList.toggle('active', b === btn);
+                    });
+                    chartEl.setAttribute('data-active-metric', metric);
+                    renderLineChart(chartEl);
+                });
+            });
+
+            var compareToggle = card.querySelector('[data-anl-chart-compare]');
+            if (compareToggle) {
+                compareToggle.addEventListener('change', function () {
+                    chartEl.setAttribute('data-show-prev', compareToggle.checked ? '1' : '0');
+                    renderLineChart(chartEl);
+                });
+            }
+        });
+    }
+
+    function bindTables(scope) {
+        scope.querySelectorAll('[data-anl-table-filter]').forEach(function (input) {
+            if (input.getAttribute('data-anl-bound') === '1') return;
+            input.setAttribute('data-anl-bound', '1');
+            input.addEventListener('input', function () {
+                var sel = input.getAttribute('data-anl-table-filter');
+                var table = sel ? document.querySelector(sel) : null;
+                if (!table) return;
+                var term = (input.value || '').trim().toLowerCase();
+                var visible = 0;
+                table.querySelectorAll('tbody tr').forEach(function (tr) {
+                    var match = term === '' || (tr.textContent || '').toLowerCase().indexOf(term) !== -1;
+                    tr.style.display = match ? '' : 'none';
+                    if (match) visible++;
+                });
+                var countBadge = document.querySelector('[data-anl-table-count="' + sel + '"]');
+                if (countBadge) {
+                    countBadge.textContent = String(visible);
+                }
+            });
+        });
+
+        scope.querySelectorAll('th[data-anl-sort]').forEach(function (th) {
+            if (th.getAttribute('data-anl-bound') === '1') return;
+            th.setAttribute('data-anl-bound', '1');
+            th.addEventListener('click', function () {
+                var table = th.closest('table');
+                var tbody = table ? table.querySelector('tbody') : null;
+                if (!tbody) return;
+                var index = Array.prototype.indexOf.call(th.parentNode.children, th);
+                var type = th.getAttribute('data-anl-sort');
+                var asc = th.getAttribute('data-anl-dir') !== 'asc';
+
+                th.parentNode.querySelectorAll('th[data-anl-sort]').forEach(function (other) {
+                    other.setAttribute('data-anl-dir', '');
+                    other.classList.remove('anl-sort-asc', 'anl-sort-desc');
+                });
+                th.setAttribute('data-anl-dir', asc ? 'asc' : 'desc');
+                th.classList.add(asc ? 'anl-sort-asc' : 'anl-sort-desc');
+
+                var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
+                rows.sort(function (a, b) {
+                    var cellA = a.children[index];
+                    var cellB = b.children[index];
+                    if (type === 'num') {
+                        var rawA = cellA ? (cellA.getAttribute('data-anl-val') ?? cellA.textContent.replace(/\s+/g, '').replace(',', '.')) : '0';
+                        var rawB = cellB ? (cellB.getAttribute('data-anl-val') ?? cellB.textContent.replace(/\s+/g, '').replace(',', '.')) : '0';
+                        var va = parseFloat(rawA) || 0;
+                        var vb = parseFloat(rawB) || 0;
+                        return asc ? va - vb : vb - va;
+                    }
+                    var ta = (cellA ? cellA.textContent : '').trim().toLowerCase();
+                    var tb = (cellB ? cellB.textContent : '').trim().toLowerCase();
+                    return asc ? ta.localeCompare(tb) : tb.localeCompare(ta);
+                });
+                rows.forEach(function (tr) { tbody.appendChild(tr); });
+            });
+        });
+    }
+
     function initAll() {
-        document.querySelectorAll('[data-anl-chart="line"]').forEach(function (el) {
-            if (el.getAttribute('data-analytics-initialized') === '1') return;
-            el.setAttribute('data-analytics-initialized', '1');
-            renderLineChart(el);
+        document.querySelectorAll('[data-anl-chart="line"]').forEach(function (node) {
+            if (node.getAttribute('data-analytics-initialized') === '1') return;
+            node.setAttribute('data-analytics-initialized', '1');
+            renderLineChart(node);
         });
-        document.querySelectorAll('[data-anl-chart="bars"]').forEach(function (el) {
-            if (el.getAttribute('data-analytics-initialized') === '1') return;
-            el.setAttribute('data-analytics-initialized', '1');
-            renderBarChart(el);
+        document.querySelectorAll('[data-anl-chart="bars"]').forEach(function (node) {
+            if (node.getAttribute('data-analytics-initialized') === '1') return;
+            node.setAttribute('data-analytics-initialized', '1');
+            renderBarChart(node);
         });
-        document.querySelectorAll('[data-anl-chart="donut"]').forEach(function (el) {
-            if (el.getAttribute('data-analytics-initialized') === '1') return;
-            el.setAttribute('data-analytics-initialized', '1');
-            renderDonut(el);
+        document.querySelectorAll('[data-anl-chart="donut"]').forEach(function (node) {
+            if (node.getAttribute('data-analytics-initialized') === '1') return;
+            node.setAttribute('data-analytics-initialized', '1');
+            renderDonut(node);
         });
+        bindChartControls(document);
+        bindTables(document);
     }
 
     if (!window.__laveroAnalyticsBound) {
@@ -397,9 +582,11 @@
             }
             var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             var span = btn.querySelector('span');
+            var icon = btn.querySelector('[data-anl-sync-icon]');
             var origText = span ? span.textContent : '';
 
             btn.disabled = true;
+            if (icon) icon.classList.add('anl-spin');
             if (span) span.textContent = '...';
 
             fetch(url, {
@@ -414,6 +601,7 @@
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 btn.disabled = false;
+                if (icon) icon.classList.remove('anl-spin');
                 if (span) span.textContent = origText;
                 if (data.ok) {
                     window.location.reload();
@@ -423,6 +611,7 @@
             })
             .catch(function (err) {
                 btn.disabled = false;
+                if (icon) icon.classList.remove('anl-spin');
                 if (span) span.textContent = origText;
                 alert(err.message || 'Sync request failed');
             });

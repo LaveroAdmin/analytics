@@ -1,4 +1,5 @@
 @include('lavero-admin-analytics::partials.styles')
+@include('lavero-admin-analytics::partials.nav', ['active' => 'sources'])
 
 <div class="card anl-card mb-3">
     <div class="card-header">

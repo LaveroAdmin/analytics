@@ -380,13 +380,23 @@ class CombinedMetricsService
         }
 
         $series = [
-            'labels'         => $dates,
-            'combined_visits'=> [],
-            'yandex_visits'  => [],
-            'google_visits'  => [],
-            'prev_visits'    => [],
-            'combined_pv'    => [],
-            'combined_conv'  => [],
+            'labels'          => $dates,
+            'combined_visits' => [],
+            'yandex_visits'   => [],
+            'google_visits'   => [],
+            'prev_visits'     => [],
+            'combined_users'  => [],
+            'yandex_users'    => [],
+            'google_users'    => [],
+            'prev_users'      => [],
+            'combined_pv'     => [],
+            'yandex_pv'       => [],
+            'google_pv'       => [],
+            'prev_pv'         => [],
+            'combined_conv'   => [],
+            'yandex_conv'     => [],
+            'google_conv'     => [],
+            'prev_conv'       => [],
         ];
 
         foreach ($dates as $idx => $d) {
@@ -408,9 +418,27 @@ class CombinedMetricsService
             $series['yandex_visits'][] = (int) ($ymDay['visits'] ?? 0);
             $series['google_visits'][] = (int) ($gaDay['visits'] ?? 0);
             $series['prev_visits'][] = (int) ($prevDay['visits'] ?? 0);
-            $series['combined_pv'][] = (int) ($combDay['pageviews'] ?? 0);
+
+            $series['combined_users'][] = (int) ($activeDay['users'] ?? 0);
+            $series['yandex_users'][] = (int) ($ymDay['users'] ?? 0);
+            $series['google_users'][] = (int) ($gaDay['users'] ?? 0);
+            $series['prev_users'][] = (int) ($prevDay['users'] ?? 0);
+
+            $series['combined_pv'][] = (int) ($activeDay['pageviews'] ?? $combDay['pageviews'] ?? 0);
+            $series['yandex_pv'][] = (int) ($ymDay['pageviews'] ?? 0);
+            $series['google_pv'][] = (int) ($gaDay['pageviews'] ?? 0);
+            $series['prev_pv'][] = (int) ($prevDay['pageviews'] ?? 0);
+
             $series['combined_conv'][] = (int) ($activeDay['conversions'] ?? 0);
+            $series['yandex_conv'][] = (int) ($ymDay['conversions'] ?? 0);
+            $series['google_conv'][] = (int) ($gaDay['conversions'] ?? 0);
+            $series['prev_conv'][] = (int) ($prevDay['conversions'] ?? 0);
         }
+
+        $totalUsers = max(0, (int) ($activeCurrent['users'] ?? 0));
+        $newUsers = max(0, min($totalUsers, (int) ($activeCurrent['new_users'] ?? 0)));
+        $returningUsers = max(0, $totalUsers - $newUsers);
+        $newPct = $totalUsers > 0 ? round(($newUsers / $totalUsers) * 100, 1) : 0.0;
 
         $hasYm = ($ymTotals['visits'] ?? 0) > 0 || ($ymTotals['pageviews'] ?? 0) > 0;
         $hasGa = ($gaTotals['visits'] ?? 0) > 0 || ($gaTotals['pageviews'] ?? 0) > 0;
@@ -446,6 +474,11 @@ class CombinedMetricsService
             'google'                => $gaTotals,
             'discrepancy'           => $discrepancy,
             'health'                => $health,
+            'new_returning'         => [
+                'new'       => $newUsers,
+                'returning' => $returningUsers,
+                'new_pct'   => $newPct,
+            ],
             'series'                => $series,
             'top_pages'             => $topPages,
             'channels'              => $channels,
@@ -510,14 +543,30 @@ class CombinedMetricsService
         $ymSeries = [];
         $gaSeries = [];
         $combSeries = [];
+        $ymUsers = [];
+        $gaUsers = [];
+        $combUsers = [];
+        $ymPv = [];
+        $gaPv = [];
+        $combPv = [];
         foreach (CarbonPeriod::create($period['from'], $period['to']) as $dt) {
             $d = $dt->format('Y-m-d');
             $dates[] = $d;
             $ymDay = $daily['yandex'][$d] ?? null;
             $gaDay = $daily['google'][$d] ?? null;
+            $combinedDay = self::combinePair($ymDay, $gaDay, $strategy, $primary);
+
             $ymSeries[] = (int) ($ymDay['visits'] ?? 0);
             $gaSeries[] = (int) ($gaDay['visits'] ?? 0);
-            $combSeries[] = (int) (self::combinePair($ymDay, $gaDay, $strategy, $primary)['visits'] ?? 0);
+            $combSeries[] = (int) ($combinedDay['visits'] ?? 0);
+
+            $ymUsers[] = (int) ($ymDay['users'] ?? 0);
+            $gaUsers[] = (int) ($gaDay['users'] ?? 0);
+            $combUsers[] = (int) ($combinedDay['users'] ?? 0);
+
+            $ymPv[] = (int) ($ymDay['pageviews'] ?? 0);
+            $gaPv[] = (int) ($gaDay['pageviews'] ?? 0);
+            $combPv[] = (int) ($combinedDay['pageviews'] ?? 0);
         }
 
         // Page-level comparison and discrepancy detection
@@ -547,10 +596,16 @@ class CombinedMetricsService
             'google'          => $gaTotals,
             'combined'        => $combinedTotals,
             'series'          => [
-                'labels'   => $dates,
-                'yandex'   => $ymSeries,
-                'google'   => $gaSeries,
-                'combined' => $combSeries,
+                'labels'         => $dates,
+                'yandex'         => $ymSeries,
+                'google'         => $gaSeries,
+                'combined'       => $combSeries,
+                'yandex_users'   => $ymUsers,
+                'google_users'   => $gaUsers,
+                'combined_users' => $combUsers,
+                'yandex_pv'      => $ymPv,
+                'google_pv'      => $gaPv,
+                'combined_pv'    => $combPv,
             ],
             'channels'        => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_CHANNEL, 'compare', $strategy, 12),
             'devices'         => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_DEVICE, 'compare', $strategy, 6),

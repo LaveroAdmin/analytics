@@ -1,4 +1,5 @@
 @include('lavero-admin-analytics::partials.styles')
+@include('lavero-admin-analytics::partials.nav', ['active' => 'settings'])
 
 @php
     $ymStatus = $ymStatus ?? 'none';

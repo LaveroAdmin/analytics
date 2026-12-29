@@ -19,6 +19,7 @@ php artisan admin:import analytics
 ## Features
 
 - **Pure-PHP API Sync (Zero Heavy SDKs):** Direct REST integration with Yandex Metrika Reporting/Management API v1 and Google Analytics Data API v1beta (RS256 JWT Service Account or OAuth2 Refresh Token)
+- **Interactive Dashboards & Unified Navigation:** Compact 6-KPI strip with inline SVG sparklines and `▲/▼` delta pills, smooth cubic-Bezier gradient SVG charts with live metric and previous-period toggles, searchable/sortable tables with share bars, New vs Returning donut, Site Health component breakdown, and hover Yandex Metrika tool links (Webvisor, Click Map, Scroll Map)
 - **Combined & Comparative Analytics:** View combined metrics (`smart`, `average`, `sum`, `primary_fallback`), side-by-side YM vs GA4 discrepancy matrices, coverage audit, Site Health Score (0–100), and automated insights
 - **Content Correlation:** Map any Eloquent model (`Post`, `Product`, `Page`) via the smart auto-discovery wizard (recursive model scan, column chips, live URL pattern preview against synced traffic) to spot zero-traffic and high-bounce content with optional SEO badges from `laveroadmin/seo`
 - **Unified Traffic, Audience & Goals:** Localized channel/device/goal-category taxonomy across both providers, UTM campaigns, Yandex search phrases, geography, and unified conversion goals with Yandex goal & counter auto-loading
