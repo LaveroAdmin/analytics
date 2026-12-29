@@ -104,15 +104,15 @@ class GoalController extends AdminController
         $grid->column('id', 'ID')->sortable();
         $grid->column('name', trans('lavero-admin-analytics::analytics.goal_name'))->sortable();
         $grid->column('slug', trans('lavero-admin-analytics::analytics.goal_slug'))
-            ->display(fn ($v) => $v !== null && $v !== '' ? '<code>' . e((string) $v) . '</code>' : '—');
+            ->display(fn ($v) => $v !== null && $v !== '' ? '<code class="la-code">' . e((string) $v) . '</code>' : '—');
         $grid->column('category', trans('lavero-admin-analytics::analytics.category'))
             ->display(fn ($v) => $v ? '<span class="badge anl-badge-neutral">' . e(AnalyticsDimensionMetric::translateGoalCategory((string) $v)) . '</span>' : '—');
         $grid->column('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'))
-            ->display(fn ($v) => $v ? '<code>' . e($v) . '</code>' : '—');
+            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
         $grid->column('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'))
-            ->display(fn ($v) => $v ? '<code>' . e($v) . '</code>' : '—');
+            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
         $grid->column('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'))
-            ->display(fn ($v) => $v ? '<code>' . e($v) . '</code>' : '—');
+            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
         $grid->column('default_value', trans('lavero-admin-analytics::analytics.goal_value'));
         $grid->column('is_active', trans('lavero-admin-analytics::analytics.status'))->switch();
 

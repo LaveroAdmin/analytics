@@ -152,7 +152,7 @@
                                         {!! AnalyticsUi::pageToolLinks((string) $row['path'], $ymCounterId) !!}
                                     </div>
                                     <div class="small text-muted">
-                                        <code>{{ $row['path'] }}</code>
+                                        <code class="la-code">{{ $row['path'] }}</code>
                                         @if($row['published_at'])
                                             · {{ $row['published_at'] }}
                                         @endif

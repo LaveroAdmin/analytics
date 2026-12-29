@@ -37,7 +37,7 @@
                     &larr; {{ trans('lavero-admin-analytics::analytics.back_to_content') }}
                 </a>
                 <strong class="text-break">{{ $detail['title'] ?: $detail['path'] }}</strong>
-                <code class="text-break">{{ $detail['path'] }}</code>
+                <code class="la-code text-break">{{ $detail['path'] }}</code>
                 @if($fullUrl !== '')
                     <a href="{{ $fullUrl }}" target="_blank" rel="noopener noreferrer" class="anl-tool-btn" title="{{ $fullUrl }}">
                         <i class="icon-external-link-alt"></i>

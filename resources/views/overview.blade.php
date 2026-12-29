@@ -517,7 +517,7 @@
                                         </a>
                                         {!! AnalyticsUi::pageToolLinks((string) $page['path'], $ymCounterId) !!}
                                     </div>
-                                    <div class="small text-muted"><code>{{ $page['path'] }}</code></div>
+                                    <div class="small text-muted"><code class="la-code">{{ $page['path'] }}</code></div>
                                 </td>
                                 <td class="text-end tabular-nums" data-anl-val="{{ $pv }}">
                                     <div class="fw-semibold mb-1">{{ AnalyticsUi::formatInt($pv) }}</div>

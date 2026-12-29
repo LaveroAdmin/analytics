@@ -103,7 +103,7 @@
                                 <td>
                                     <div class="fw-semibold">{{ $g['name'] }}</div>
                                     <div class="small text-muted">
-                                        <code>{{ $g['slug'] }}</code>
+                                        <code class="la-code">{{ $g['slug'] }}</code>
                                         @if($g['yandex_goal_id']) · YM: {{ $g['yandex_goal_id'] }} @endif
                                         @if($g['ga4_event_name']) · GA4: {{ $g['ga4_event_name'] }} @endif
                                     </div>

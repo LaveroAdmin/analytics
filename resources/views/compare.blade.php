@@ -213,7 +213,7 @@
                             <tr>
                                 <td class="anl-url-cell">
                                     <a href="{{ route('analytics.content.page', ['path' => $row['path'], 'preset' => $data['period']['days']]) }}" class="text-decoration-none">
-                                        <code>{{ $row['path'] }}</code>
+                                        <code class="la-code">{{ $row['path'] }}</code>
                                     </a>
                                     {!! AnalyticsUi::pageToolLinks((string) $row['path'], $ymCounterId) !!}
                                 </td>

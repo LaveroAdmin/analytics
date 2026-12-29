@@ -44,7 +44,7 @@
                     <div class="fw-semibold">{{ trans('lavero-admin-analytics::analytics.yandex_settings') }}</div>
                     <div class="small text-muted text-truncate">
                         @if(!empty($settings['yandex_counter_id']))
-                            ID: <code>{{ $settings['yandex_counter_id'] }}</code>
+                            ID: <code class="la-code">{{ $settings['yandex_counter_id'] }}</code>
                         @else
                             {{ trans('lavero-admin-analytics::analytics.counter_not_set') }}
                         @endif
@@ -65,9 +65,9 @@
                     <div class="fw-semibold">{{ trans('lavero-admin-analytics::analytics.google_settings') }}</div>
                     <div class="small text-muted text-truncate">
                         @if(!empty($settings['google_measurement_id']) || !empty($settings['google_property_id']))
-                            @if(!empty($settings['google_measurement_id']))<code>{{ $settings['google_measurement_id'] }}</code>@endif
+                            @if(!empty($settings['google_measurement_id']))<code class="la-code">{{ $settings['google_measurement_id'] }}</code>@endif
                             @if(!empty($settings['google_measurement_id']) && !empty($settings['google_property_id'])) · @endif
-                            @if(!empty($settings['google_property_id']))<span>Prop:</span> <code>{{ $settings['google_property_id'] }}</code>@endif
+                            @if(!empty($settings['google_property_id']))<span>Prop:</span> <code class="la-code">{{ $settings['google_property_id'] }}</code>@endif
                         @else
                             {{ trans('lavero-admin-analytics::analytics.counter_not_set') }}
                         @endif
@@ -177,7 +177,7 @@
                                     </div>
                                     @if($secrets['yandex_oauth_token']['present'])
                                         <div class="anl-secret-row">
-                                            <span class="text-success"><i class="icon-lock me-1"></i>{{ trans('lavero-admin-analytics::analytics.secret_stored') }}: <code>{{ $secrets['yandex_oauth_token']['masked'] }}</code></span>
+                                            <span class="text-success"><i class="icon-lock me-1"></i>{{ trans('lavero-admin-analytics::analytics.secret_stored') }}: <code class="la-code">{{ $secrets['yandex_oauth_token']['masked'] }}</code></span>
                                             <label class="text-danger mb-0"><input type="checkbox" name="clear_secrets[]" value="yandex_oauth_token" class="me-1">{{ trans('lavero-admin-analytics::analytics.clear_secret') }}</label>
                                         </div>
                                     @endif
@@ -317,7 +317,7 @@
                                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                                                 <div class="min-w-0">
                                                     <div class="text-muted" style="font-size:0.75rem;">{{ trans('lavero-admin-analytics::analytics.ga_grant_viewer_hint') }}</div>
-                                                    <code id="anl-ga-email-value" class="text-break">{{ $gaServiceEmail }}</code>
+                                                    <code id="anl-ga-email-value" class="la-code text-break">{{ $gaServiceEmail }}</code>
                                                 </div>
                                                 <button type="button" class="btn btn-xs btn-outline-secondary text-nowrap" data-anl-copy="#anl-ga-email-value">
                                                     <i class="icon-copy me-1"></i>{{ trans('lavero-admin-analytics::analytics.copy') }}
@@ -460,9 +460,9 @@
                             <div class="anl-copy-snippet small">
                                 <div>
                                     <span class="text-muted me-2">{{ trans('lavero-admin-analytics::analytics.blade_directives_hint') }}:</span>
-                                    <code id="anl-blade-code">@@analyticsScripts</code>
+                                    <code class="la-code" id="anl-blade-code">@@analyticsScripts</code>
                                     <span class="text-muted mx-1">/</span>
-                                    <code>@@analyticsBody</code>
+                                    <code class="la-code">@@analyticsBody</code>
                                 </div>
                                 <button type="button" class="btn btn-xs btn-outline-secondary text-nowrap" data-anl-copy="#anl-blade-code">
                                     <i class="icon-copy me-1"></i>{{ trans('lavero-admin-analytics::analytics.copy') }}
@@ -479,14 +479,14 @@
                                     @else
                                         <div>
                                             <div class="d-flex align-items-center justify-content-between gap-2 mb-1 small">
-                                                <strong>&lt;head&gt; (<code>@@analyticsScripts</code>)</strong>
+                                                <strong>&lt;head&gt; (<code class="la-code">@@analyticsScripts</code>)</strong>
                                                 <button type="button" class="btn btn-xs btn-outline-secondary" data-anl-copy="#anl-preview-head">{{ trans('lavero-admin-analytics::analytics.copy') }}</button>
                                             </div>
                                             <pre id="anl-preview-head" class="anl-code-preview">{{ $scriptHeadPreview ?: '—' }}</pre>
                                         </div>
                                         <div>
                                             <div class="d-flex align-items-center justify-content-between gap-2 mb-1 small">
-                                                <strong>&lt;body&gt; (<code>@@analyticsBody</code>)</strong>
+                                                <strong>&lt;body&gt; (<code class="la-code">@@analyticsBody</code>)</strong>
                                                 <button type="button" class="btn btn-xs btn-outline-secondary" data-anl-copy="#anl-preview-body">{{ trans('lavero-admin-analytics::analytics.copy') }}</button>
                                             </div>
                                             <pre id="anl-preview-body" class="anl-code-preview">{{ $scriptBodyPreview ?: '—' }}</pre>
@@ -581,8 +581,8 @@
                         <div class="col-12">
                             <div class="anl-copy-snippet small">
                                 <div class="text-break">
-                                    <span class="text-muted me-2">Cron (<code>routes/console.php</code>):</span>
-                                    <code id="anl-cron-code">Schedule::command('analytics:sync')->hourly();</code>
+                                    <span class="text-muted me-2">Cron (<code class="la-code">routes/console.php</code>):</span>
+                                    <code class="la-code" id="anl-cron-code">Schedule::command('analytics:sync')->hourly();</code>
                                 </div>
                                 <button type="button" class="btn btn-xs btn-outline-secondary text-nowrap" data-anl-copy="#anl-cron-code">
                                     <i class="icon-copy me-1"></i>{{ trans('lavero-admin-analytics::analytics.copy') }}

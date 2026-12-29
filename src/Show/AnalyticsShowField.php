@@ -51,7 +51,7 @@ class AnalyticsShowField extends AbstractField
 
         $html = '<div class="border rounded p-3" style="background-color: var(--code-bg, #f8fafc); border-color: var(--border-color, #e2e8f0) !important;">';
         $html .= '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">';
-        $html .= '<div class="small"><span class="text-muted">' . e(trans('lavero-admin-analytics::analytics.page_path')) . ':</span> <code>' . e($stats['path']) . '</code></div>';
+        $html .= '<div class="small"><span class="text-muted">' . e(trans('lavero-admin-analytics::analytics.page_path')) . ':</span> <code class="la-code">' . e($stats['path']) . '</code></div>';
         $html .= '<a href="' . e($deepDiveUrl) . '" class="btn btn-xs btn-outline-primary text-nowrap">' . e(trans('lavero-admin-analytics::analytics.open_page_report')) . ' &rarr;</a>';
         $html .= '</div>';
 

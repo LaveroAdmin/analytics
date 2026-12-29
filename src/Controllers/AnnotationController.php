@@ -47,7 +47,7 @@ class AnnotationController extends AdminController
 
             return '<span class="badge" style="background-color:' . $color . ';color:#fff;">' . e($text) . '</span>';
         });
-        $grid->column('url_path', trans('lavero-admin-analytics::analytics.page_path'))->display(fn ($v) => $v ? '<code>' . e($v) . '</code>' : '—');
+        $grid->column('url_path', trans('lavero-admin-analytics::analytics.page_path'))->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
         $grid->column('notes', trans('lavero-admin-analytics::analytics.notes'))->limit(80);
 
         return $grid;

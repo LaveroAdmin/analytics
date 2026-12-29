@@ -145,11 +145,11 @@ class ContentSourceController extends AdminController
         $grid->column('id', 'ID')->sortable();
         $grid->column('label', trans('lavero-admin-analytics::analytics.source_label'))->sortable();
         $grid->column('key', trans('lavero-admin-analytics::analytics.source_key'))
-            ->display(fn ($v) => '<code>' . e($v) . '</code>');
+            ->display(fn ($v) => '<code class="la-code">' . e($v) . '</code>');
         $grid->column('model_class', trans('lavero-admin-analytics::analytics.source_model'))
-            ->display(fn ($v) => '<code class="small">' . e($v) . '</code>');
+            ->display(fn ($v) => '<code class="la-code small">' . e($v) . '</code>');
         $grid->column('url_pattern', trans('lavero-admin-analytics::analytics.source_url_pattern'))
-            ->display(fn ($v) => '<code class="small">' . e($v) . '</code>');
+            ->display(fn ($v) => '<code class="la-code small">' . e($v) . '</code>');
         $grid->column('__matched_pages', trans('lavero-admin-analytics::analytics.source_matched_pages'))
             ->display(function () use ($matchedCounts): string {
                 $cls = (string) $this->model_class;
