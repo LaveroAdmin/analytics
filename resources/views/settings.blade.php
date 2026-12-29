@@ -82,7 +82,7 @@
 {{-- Main Settings Card with Tabs --}}
 <div class="card anl-card anl-settings-card">
     <div class="card-header">
-        <ul class="nav nav-tabs anl-settings-tabs" role="tablist">
+        <ul class="nav nav-tabs card-header-tabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#anl-tab-connect" type="button" role="tab">
                     <i class="icon-plug"></i>{{ trans('lavero-admin-analytics::analytics.tab_connect') }}
@@ -102,7 +102,7 @@
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#anl-tab-logs" type="button" role="tab">
                     <i class="icon-history"></i>{{ trans('lavero-admin-analytics::analytics.tab_logs') }}
                     @if($logs->isNotEmpty())
-                        <span class="badge anl-badge-neutral ms-1">{{ $logs->count() }}</span>
+                        <span class="la-badge la-badge--neutral la-tabular">{{ $logs->count() }}</span>
                     @endif
                 </button>
             </li>

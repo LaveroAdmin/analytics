@@ -323,32 +323,6 @@
     }
 
     /* Settings & Guided Onboarding */
-    .anl-settings-card > .card-header {
-        padding: 0;
-        border-bottom: none;
-        display: block;
-    }
-    .anl-settings-tabs {
-        display: flex;
-        flex-wrap: wrap;
-        padding: 0.85rem 1.35rem 0;
-        gap: 0.35rem;
-        border-bottom: 1px solid var(--border-color, #dee2e6);
-    }
-    .anl-settings-tabs .nav-link {
-        padding: 0.65rem 1rem;
-        font-weight: 500;
-        color: var(--text-muted, #64748b);
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        white-space: nowrap;
-    }
-    .anl-settings-tabs .nav-link.active {
-        background-color: var(--card-bg, #ffffff);
-        color: var(--text-color, #0f172a);
-        border-color: var(--border-color, #dee2e6) var(--border-color, #dee2e6) var(--card-bg, #ffffff);
-    }
     .anl-settings-card > .card-body {
         padding: 1.35rem 1.5rem;
     }
@@ -945,14 +919,6 @@
         }
         .anl-toolbar-actions > [data-anl-sync] {
             flex: 1 1 auto;
-        }
-        .anl-settings-tabs {
-            padding: 0.75rem 1rem 0;
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            white-space: nowrap;
-            scrollbar-width: thin;
         }
         .anl-pills-scroll {
             flex-wrap: nowrap;
