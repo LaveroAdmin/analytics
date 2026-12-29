@@ -64,6 +64,33 @@ class AnalyticsServiceProvider extends ServiceProvider
         $this->registerBladeDirectives();
         $this->registerCommands();
         $this->registerAdminMacros();
+        $this->registerCookieConsentIntegration();
+    }
+
+    /**
+     * Automatically register active analytics trackers inside LaveroAdmin core Cookie Consent.
+     *
+     * @return void
+     */
+    protected function registerCookieConsentIntegration(): void
+    {
+        if (!Analytics::enabled()) {
+            return;
+        }
+
+        if (!class_exists(\LaveroAdmin\Admin\CookieConsent\CookieConsent::class)) {
+            return;
+        }
+
+        \LaveroAdmin\Admin\CookieConsent\CookieConsent::registerProvider('analytics', 'lavero-analytics', [
+            'name'               => static fn (): string => trans('lavero-admin-analytics::analytics.title'),
+            'description'        => static fn (): string => trans('lavero-admin-analytics::analytics.cookie_provider_desc'),
+            'active'             => static fn (): bool => app('lavero.analytics')->hasConfiguredTrackers(),
+            'services'           => static fn (): array => app('lavero.analytics')->activeServiceLabels(),
+            'cookie_patterns'    => ['^_ga', '^_gid$', '^_gat', '^_ym_', '^ym_', '^__utm'],
+            'settings_url'       => static fn (): string => admin_url('analytics/settings'),
+            'respecting_consent' => static fn (): bool => \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getBool('respect_cookie_consent', true),
+        ]);
     }
 
     /**

@@ -417,4 +417,13 @@ return [
     'grid_column_label' => 'Views (:days d)',
     'widget_title'      => 'Analytics Summary (Last :days days)',
     'open_analytics'    => 'Open Analytics',
+
+    // Cookie Consent Integration (v1.3.0)
+    'cookie_provider_desc'          => 'Automatically included from laveroadmin/analytics. Tracking scripts wait until visitors allow the Analytics category.',
+    'respect_cookie_consent'        => 'Respect LaveroAdmin Cookie Consent',
+    'respect_cookie_consent_help'   => 'Automatically registers active Yandex Metrika and GA4/GTM trackers in LaveroAdmin Cookie Consent and pauses scripts until consent is granted.',
+    'cookie_consent_active'         => 'Cookie banner active',
+    'cookie_consent_disabled'       => 'Cookie banner disabled',
+    'cookie_consent_requires_core'  => 'Requires LaveroAdmin >= 1.3.0',
+    'open_cookie_consent_settings'  => 'Cookie settings',
 ];

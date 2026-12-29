@@ -418,6 +418,30 @@
                                     <input class="form-check-input" type="checkbox" name="respect_dnt" id="respect_dnt" value="1" @checked(($settings['respect_dnt'] ?? '1') === '1')>
                                     <label class="form-check-label" for="respect_dnt">{{ trans('lavero-admin-analytics::analytics.respect_dnt') }}</label>
                                 </div>
+                                <hr class="my-1 opacity-25">
+                                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                                    <div>
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input" type="checkbox" name="respect_cookie_consent" id="respect_cookie_consent" value="1" @checked(($settings['respect_cookie_consent'] ?? '1') === '1')>
+                                            <label class="form-check-label fw-semibold" for="respect_cookie_consent">{{ trans('lavero-admin-analytics::analytics.respect_cookie_consent') }}</label>
+                                        </div>
+                                        <div class="form-text ms-4">{{ trans('lavero-admin-analytics::analytics.respect_cookie_consent_help') }}</div>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        @if(!$cookieConsentAvailable)
+                                            <span class="badge anl-badge-neutral">{{ trans('lavero-admin-analytics::analytics.cookie_consent_requires_core') }}</span>
+                                        @elseif($cookieConsentActive)
+                                            <span class="badge anl-badge-up"><i class="icon-check me-1"></i>{{ trans('lavero-admin-analytics::analytics.cookie_consent_active') }}</span>
+                                        @else
+                                            <span class="badge anl-badge-warn">{{ trans('lavero-admin-analytics::analytics.cookie_consent_disabled') }}</span>
+                                        @endif
+                                        @if($cookieConsentAvailable)
+                                            <a href="{{ $cookieConsentUrl }}" class="btn btn-sm btn-outline-secondary text-nowrap">
+                                                <i class="icon-cookie me-1"></i>{{ trans('lavero-admin-analytics::analytics.open_cookie_consent_settings') }}
+                                            </a>
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
                         </div>
 

@@ -105,6 +105,7 @@ class AnalyticsSetting extends Model
             'exclude_paths'                => "/admin/*\n/api/*\n/sanctum/*\n/_debugbar/*",
             'exclude_ips'                  => '',
             'respect_dnt'                  => '1',
+            'respect_cookie_consent'       => '1',
             'currency'                     => 'RUB',
 
             // Combined metrics & Sync

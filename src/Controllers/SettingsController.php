@@ -92,6 +92,9 @@ class SettingsController extends Controller
         $manager = app('lavero.analytics');
         $scriptHeadPreview = $manager->renderPreview('head');
         $scriptBodyPreview = $manager->renderPreview('body');
+        $cookieConsentAvailable = $manager->isCookieConsentAvailable();
+        $cookieConsentActive = $manager->isCookieConsentActive();
+        $cookieConsentUrl = admin_url('auth/cookie-consent');
 
         return Admin::content(static function (Content $content) use (
             $settings,
@@ -103,21 +106,27 @@ class SettingsController extends Controller
             $lastSync,
             $dbStats,
             $scriptHeadPreview,
-            $scriptBodyPreview
+            $scriptBodyPreview,
+            $cookieConsentAvailable,
+            $cookieConsentActive,
+            $cookieConsentUrl
         ): void {
             $content->header(trans('lavero-admin-analytics::analytics.settings_title'));
             $content->description(trans('lavero-admin-analytics::analytics.settings_desc'));
             $content->body(view('lavero-admin-analytics::settings', [
-                'settings'          => $settings,
-                'secrets'           => $secrets,
-                'logs'              => $logs,
-                'ymStatus'          => $ymStatus,
-                'gaStatus'          => $gaStatus,
-                'gaServiceEmail'    => $gaServiceEmail,
-                'lastSync'          => $lastSync,
-                'dbStats'           => $dbStats,
-                'scriptHeadPreview' => $scriptHeadPreview,
-                'scriptBodyPreview' => $scriptBodyPreview,
+                'settings'               => $settings,
+                'secrets'                => $secrets,
+                'logs'                   => $logs,
+                'ymStatus'               => $ymStatus,
+                'gaStatus'               => $gaStatus,
+                'gaServiceEmail'         => $gaServiceEmail,
+                'lastSync'               => $lastSync,
+                'dbStats'                => $dbStats,
+                'scriptHeadPreview'      => $scriptHeadPreview,
+                'scriptBodyPreview'      => $scriptBodyPreview,
+                'cookieConsentAvailable' => $cookieConsentAvailable,
+                'cookieConsentActive'    => $cookieConsentActive,
+                'cookieConsentUrl'       => $cookieConsentUrl,
             ])->render());
         });
     }
@@ -147,6 +156,7 @@ class SettingsController extends Controller
             'auto_inject_scripts',
             'exclude_admins',
             'respect_dnt',
+            'respect_cookie_consent',
             'sync_auto_match_content',
         ];
 

@@ -105,6 +105,83 @@ class AnalyticsManager
     }
 
     /**
+     * Determine whether at least one frontend tracking script (YM, GA4, or GTM) is enabled with a valid ID.
+     *
+     * @return bool
+     */
+    public function hasConfiguredTrackers(): bool
+    {
+        return !empty($this->activeServiceLabels());
+    }
+
+    /**
+     * Return human-readable labels for active frontend tracking services (used by Cookie Consent integration).
+     *
+     * @return array<int, string>
+     */
+    public function activeServiceLabels(): array
+    {
+        $labels = [];
+
+        if (AnalyticsSetting::getBool('yandex_enabled', false)) {
+            $ymId = $this->validYandexId(AnalyticsSetting::getValue('yandex_counter_id', ''));
+            if ($ymId !== '') {
+                $labels[] = 'Yandex Metrika (' . $ymId . ')';
+            }
+        }
+
+        if (AnalyticsSetting::getBool('google_enabled', false)) {
+            $gaId = $this->validGaId(AnalyticsSetting::getValue('google_measurement_id', ''));
+            if ($gaId !== '') {
+                $labels[] = 'Google Analytics 4 (' . $gaId . ')';
+            }
+
+            $gtmId = $this->validGtmId(AnalyticsSetting::getValue('google_gtm_id', ''));
+            if ($gtmId !== '') {
+                $labels[] = 'Google Tag Manager (' . $gtmId . ')';
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Determine whether LaveroAdmin core Cookie Consent manager is available.
+     *
+     * @return bool
+     */
+    public function isCookieConsentAvailable(): bool
+    {
+        return class_exists(\LaveroAdmin\Admin\CookieConsent\CookieConsent::class)
+            && app()->bound('lavero.cookie_consent');
+    }
+
+    /**
+     * Determine whether core Cookie Consent is available and currently enabled.
+     *
+     * @return bool
+     */
+    public function isCookieConsentActive(): bool
+    {
+        if (!$this->isCookieConsentAvailable()) {
+            return false;
+        }
+
+        return (bool) app('lavero.cookie_consent')->isEnabled();
+    }
+
+    /**
+     * Determine whether tracking script injection should obey visitor cookie consent.
+     *
+     * @return bool
+     */
+    public function shouldRespectCookieConsent(): bool
+    {
+        return AnalyticsSetting::getBool('respect_cookie_consent', true)
+            && $this->isCookieConsentActive();
+    }
+
+    /**
      * Check whether tracking scripts should be emitted for the current request.
      *
      * @param Request|null $request Optional HTTP request.
@@ -153,6 +230,11 @@ class AnalyticsManager
             if ($path === $normPattern || Str::is($normPattern, $path)) {
                 return false;
             }
+        }
+
+        // Respect built-in LaveroAdmin Cookie Consent when enabled.
+        if ($this->shouldRespectCookieConsent() && !app('lavero.cookie_consent')->allowsAnalytics($request)) {
+            return false;
         }
 
         return true;
@@ -379,7 +461,16 @@ HTML;
 
         $consent = '';
         if (AnalyticsSetting::getBool('google_consent_mode', false)) {
-            $consent = "gtag('consent', 'default', {'analytics_storage': 'denied', 'ad_storage': 'denied', 'wait_for_update': 500});\n";
+            $analyticsState = 'denied';
+            $adState = 'denied';
+
+            if ($this->shouldRespectCookieConsent()) {
+                $cookieConsent = app('lavero.cookie_consent');
+                $analyticsState = $cookieConsent->allowsAnalytics() ? 'granted' : 'denied';
+                $adState = $cookieConsent->allowsAdvertising() ? 'granted' : 'denied';
+            }
+
+            $consent = "gtag('consent', 'default', {'analytics_storage': '{$analyticsState}', 'ad_storage': '{$adState}', 'wait_for_update': 500});\n";
         }
 
         return <<<HTML

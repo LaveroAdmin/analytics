@@ -417,4 +417,13 @@ return [
     'grid_column_label' => 'Просмотры (:days д)',
     'widget_title'      => 'Сводка аналитики (за :days дн.)',
     'open_analytics'    => 'Открыть аналитику',
+
+    // Cookie Consent Integration (v1.3.0)
+    'cookie_provider_desc'          => 'Автоматически подключено из laveroadmin/analytics. Счётчики запускаются только после согласия посетителя на категорию «Аналитика».',
+    'respect_cookie_consent'        => 'Учитывать согласие на cookie (LaveroAdmin)',
+    'respect_cookie_consent_help'   => 'Автоматически добавляет активные счётчики Яндекс.Метрики и GA4/GTM в список настроек cookie LaveroAdmin и блокирует скрипты до получения согласия.',
+    'cookie_consent_active'         => 'Баннер cookie активен',
+    'cookie_consent_disabled'       => 'Баннер cookie отключён',
+    'cookie_consent_requires_core'  => 'Требуется LaveroAdmin >= 1.3.0',
+    'open_cookie_consent_settings'  => 'Настройки cookie',
 ];
