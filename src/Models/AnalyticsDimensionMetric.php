@@ -229,6 +229,126 @@ class AnalyticsDimensionMetric extends Model
     }
 
     /**
+     * Translate a normalized dimension key or provider sentinel value into the active locale.
+     *
+     * @param string      $type     Dimension type constant.
+     * @param string      $key      Normalized or raw dimension key.
+     * @param string|null $fallback Fallback label when no translation applies.
+     *
+     * @return string
+     */
+    public static function translateLabel(string $type, string $key, ?string $fallback = null): string
+    {
+        $cleanKey = mb_strtolower(trim($key));
+        $translate = static function (string $langKey, string $default): string {
+            if (!function_exists('trans')) {
+                return $default;
+            }
+            $full = 'lavero-admin-analytics::analytics.' . $langKey;
+            $val = trans($full);
+
+            return ($val !== $full && is_string($val)) ? $val : $default;
+        };
+
+        if ($type === self::TYPE_CHANNEL) {
+            $defaults = [
+                'organic'   => 'Organic Search',
+                'direct'    => 'Direct',
+                'referral'  => 'Referral',
+                'social'    => 'Social',
+                'paid'      => 'Paid Ads',
+                'email'     => 'Email',
+                'messenger' => 'Messengers',
+                'internal'  => 'Internal',
+                'other'     => 'Other',
+            ];
+            if (isset($defaults[$cleanKey])) {
+                return $translate('channel_' . $cleanKey, $defaults[$cleanKey]);
+            }
+        }
+
+        if ($type === self::TYPE_DEVICE) {
+            $defaults = [
+                'desktop' => 'Desktop',
+                'mobile'  => 'Mobile',
+                'tablet'  => 'Tablet',
+                'tv'      => 'Smart TV',
+                'other'   => 'Other',
+            ];
+            if (isset($defaults[$cleanKey])) {
+                return $translate('device_' . $cleanKey, $defaults[$cleanKey]);
+            }
+        }
+
+        $sentinels = [
+            '(direct)'          => ['sentinel_direct', 'Direct'],
+            '(direct) / (none)' => ['sentinel_direct', 'Direct'],
+            '(none)'            => ['sentinel_none', 'None'],
+            '(not set)'         => ['sentinel_not_set', 'Not set'],
+            '(other)'           => ['sentinel_other', 'Other'],
+            'unknown'           => ['sentinel_not_set', 'Not set'],
+            'not set'           => ['sentinel_not_set', 'Not set'],
+        ];
+
+        if (isset($sentinels[$cleanKey])) {
+            return $translate($sentinels[$cleanKey][0], $sentinels[$cleanKey][1]);
+        }
+
+        $result = $fallback !== null && trim($fallback) !== '' ? $fallback : $key;
+
+        return $result !== '' ? $result : $translate('sentinel_not_set', 'Not set');
+    }
+
+    /**
+     * Translate a Yandex Metrika or custom goal category into the active locale.
+     *
+     * @param string|null $category Raw goal category slug.
+     *
+     * @return string
+     */
+    public static function translateGoalCategory(?string $category): string
+    {
+        $clean = mb_strtolower(trim((string) $category));
+        if ($clean === '') {
+            return '—';
+        }
+
+        $defaults = [
+            'url'            => 'URL Visit',
+            'action'         => 'JS Event',
+            'number'         => 'Page Views',
+            'step'           => 'Multi-step',
+            'email'          => 'Email Click',
+            'phone'          => 'Phone Click',
+            'messenger'      => 'Messenger',
+            'file'           => 'File Download',
+            'search'         => 'Site Search',
+            'social'         => 'Social Click',
+            'form'           => 'Form Submit',
+            'cart'           => 'Add to Cart',
+            'checkout'       => 'Checkout',
+            'contact_data'   => 'Contact Data',
+            'e_cart'         => 'Add to Cart',
+            'e_purchase'     => 'Purchase',
+            'payment_system' => 'Payment',
+            'custom'         => 'Custom',
+        ];
+
+        if (!isset($defaults[$clean])) {
+            return ucfirst(str_replace('_', ' ', $clean));
+        }
+
+        if (!function_exists('trans')) {
+            return $defaults[$clean];
+        }
+
+        $full = 'lavero-admin-analytics::analytics.goal_cat_' . $clean;
+        $val = trans($full);
+
+        return ($val !== $full && is_string($val)) ? $val : $defaults[$clean];
+    }
+
+    /**
      * Filter records to an inclusive date range.
      *
      * @param Builder $query Query builder instance.

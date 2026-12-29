@@ -141,7 +141,9 @@ class AnalyticsSyncService
             'duration_ms' => (int) round((microtime(true) - $timerStart) * 1000),
             'message'     => !empty($errors)
                 ? implode(' | ', $errors)
-                : ($status === 'skipped' ? 'No providers configured for synchronization.' : "Synced {$totalRows} rows."),
+                : ($status === 'skipped'
+                    ? $this->t('sync_msg_skipped', [], 'No providers configured for synchronization.')
+                    : $this->t('sync_msg_ok', ['rows' => $totalRows], "Synced {$totalRows} rows.")),
             'details'     => $details,
             'finished_at' => now(),
         ]);
@@ -287,7 +289,7 @@ class AnalyticsSyncService
     public function importYandexGoals(): array
     {
         if (!$this->yandex->isConfigured()) {
-            return ['ok' => false, 'imported' => 0, 'error' => 'Yandex Metrika is not configured.'];
+            return ['ok' => false, 'imported' => 0, 'error' => $this->t('err_ym_not_configured', [], 'Yandex Metrika is not configured.')];
         }
 
         try {
@@ -332,6 +334,26 @@ class AnalyticsSyncService
         } catch (\Throwable $e) {
             return ['ok' => false, 'imported' => 0, 'error' => AnalyticsSyncLog::redactSecrets($e->getMessage())];
         }
+    }
+
+    /**
+     * Resolve a localized message with safe fallback for standalone CLI contexts.
+     *
+     * @param string               $key     Translation key suffix.
+     * @param array<string, mixed> $replace Placeholder replacements.
+     * @param string               $default English fallback string.
+     *
+     * @return string
+     */
+    protected function t(string $key, array $replace, string $default): string
+    {
+        if (!function_exists('trans')) {
+            return $default;
+        }
+        $full = 'lavero-admin-analytics::analytics.' . $key;
+        $val = trans($full, $replace);
+
+        return ($val !== $full && is_string($val)) ? $val : $default;
     }
 
     /**

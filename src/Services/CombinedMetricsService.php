@@ -420,34 +420,39 @@ class CombinedMetricsService
 
         $health = self::calculateHealthScore($activeCurrent, $deltas, $discrepancy, $hasYm && $hasGa);
 
+        $discrepancyThreshold = max(5.0, min(100.0, (float) AnalyticsSetting::getInt('discrepancy_threshold', 20)));
+        $highBounceThreshold = max(20.0, min(100.0, (float) AnalyticsSetting::getInt('high_bounce_threshold', 65)));
+
         $topPages = $this->getTopPages($period['from'], $period['to'], $mode, $strategy, 10);
         $channels = $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_CHANNEL, $mode, $strategy, 8);
         $devices = $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_DEVICE, $mode, $strategy, 6);
         $annotations = $this->getAnnotations($period['from'], $period['to']);
-        $insights = $this->buildInsights($activeCurrent, $deltas, $ymTotals, $gaTotals, $hasYm, $hasGa, $discrepancy, $topPages, $devices);
+        $insights = $this->buildInsights($activeCurrent, $deltas, $ymTotals, $gaTotals, $hasYm, $hasGa, $discrepancy, $topPages, $devices, $discrepancyThreshold, $highBounceThreshold);
         $lastSync = $this->getLastSync();
 
         return [
-            'period'      => $period,
-            'mode'        => $mode,
-            'strategy'    => $strategy,
-            'has_ym'      => $hasYm,
-            'has_ga'      => $hasGa,
-            'has_data'    => $hasYm || $hasGa,
-            'kpis'        => $activeCurrent,
-            'prev_kpis'   => $activePrevious,
-            'deltas'      => $deltas,
-            'yandex'      => $ymTotals,
-            'google'      => $gaTotals,
-            'discrepancy' => $discrepancy,
-            'health'      => $health,
-            'series'      => $series,
-            'top_pages'   => $topPages,
-            'channels'    => $channels,
-            'devices'     => $devices,
-            'annotations' => $annotations,
-            'insights'    => $insights,
-            'last_sync'   => $lastSync,
+            'period'                => $period,
+            'mode'                  => $mode,
+            'strategy'              => $strategy,
+            'discrepancy_threshold' => $discrepancyThreshold,
+            'high_bounce_threshold' => $highBounceThreshold,
+            'has_ym'                => $hasYm,
+            'has_ga'                => $hasGa,
+            'has_data'              => $hasYm || $hasGa,
+            'kpis'                  => $activeCurrent,
+            'prev_kpis'             => $activePrevious,
+            'deltas'                => $deltas,
+            'yandex'                => $ymTotals,
+            'google'                => $gaTotals,
+            'discrepancy'           => $discrepancy,
+            'health'                => $health,
+            'series'                => $series,
+            'top_pages'             => $topPages,
+            'channels'              => $channels,
+            'devices'               => $devices,
+            'annotations'           => $annotations,
+            'insights'              => $insights,
+            'last_sync'             => $lastSync,
         ];
     }
 
@@ -854,7 +859,7 @@ class CombinedMetricsService
             $totalVisits += (int) $active['visits'];
             $result[] = [
                 'key'          => $item['key'],
-                'label'        => $item['label'],
+                'label'        => AnalyticsDimensionMetric::translateLabel($dimensionType, $item['key'], $item['label']),
                 'visits'       => (int) $active['visits'],
                 'users'        => (int) $active['users'],
                 'pageviews'    => (int) $active['pageviews'],
@@ -972,7 +977,9 @@ class CombinedMetricsService
         bool $hasGa,
         float $discrepancy,
         array $topPages,
-        array $devices
+        array $devices,
+        float $discrepancyThreshold = 20.0,
+        float $highBounceThreshold = 65.0
     ): array {
         $insights = [];
 
@@ -980,7 +987,7 @@ class CombinedMetricsService
             return $insights;
         }
 
-        if ($hasYm && $hasGa && $discrepancy >= 20.0) {
+        if ($hasYm && $hasGa && $discrepancy >= $discrepancyThreshold) {
             $insights[] = [
                 'type'    => 'warning',
                 'icon'    => 'icon-balance-scale',
@@ -1014,7 +1021,7 @@ class CombinedMetricsService
         }
 
         foreach ($topPages as $page) {
-            if ((int) ($page['pageviews'] ?? 0) >= 20 && (float) ($page['bounce_rate'] ?? 0) >= 65.0) {
+            if ((int) ($page['pageviews'] ?? 0) >= 20 && (float) ($page['bounce_rate'] ?? 0) >= $highBounceThreshold) {
                 $insights[] = [
                     'type'    => 'warning',
                     'icon'    => 'icon-exclamation-triangle',

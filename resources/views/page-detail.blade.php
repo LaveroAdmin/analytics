@@ -14,8 +14,8 @@
         'annotations' => $detail['annotations'],
         'series'      => [
             ['name' => trans('lavero-admin-analytics::analytics.mode_combined'), 'color' => '#10B981', 'data' => $detail['series']['combined'], 'fill' => true, 'fillOpacity' => 0.14],
-            ['name' => 'Yandex Metrika', 'color' => '#FC3F1D', 'data' => $detail['series']['yandex'], 'width' => 1.8],
-            ['name' => 'Google Analytics 4', 'color' => '#4285F4', 'data' => $detail['series']['google'], 'width' => 1.8],
+            ['name' => trans('lavero-admin-analytics::analytics.yandex_settings'), 'color' => '#FC3F1D', 'data' => $detail['series']['yandex'], 'width' => 1.8],
+            ['name' => trans('lavero-admin-analytics::analytics.google_settings'), 'color' => '#4285F4', 'data' => $detail['series']['google'], 'width' => 1.8],
         ],
     ];
     $fmtDuration = static fn (float $s): string => sprintf('%d:%02d', intdiv((int) round($s), 60), ((int) round($s)) % 60);
@@ -30,7 +30,8 @@
         <code class="text-break">{{ $detail['path'] }}</code>
     </div>
     @if($detail['discrepancy'] > 0)
-        <span class="badge {{ $detail['discrepancy'] >= 25 ? 'bg-warning text-dark' : 'bg-light text-muted border' }}">
+        @php $discThreshold = (float) \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('discrepancy_threshold', 20); @endphp
+        <span class="badge {{ $detail['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
             {{ trans('lavero-admin-analytics::analytics.discrepancy_badge', ['pct' => $detail['discrepancy']]) }}
         </span>
     @endif

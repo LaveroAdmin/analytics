@@ -64,7 +64,8 @@
                         <td class="text-end">{{ number_format((float) $g['revenue'], 2) }}</td>
                         <td class="text-end">
                             @if($g['yandex'] > 0 && $g['google'] > 0)
-                                <span class="badge {{ $g['discrepancy'] >= 25 ? 'bg-warning text-dark' : 'bg-light text-muted border' }}">
+                                @php $discThreshold = (float) \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('discrepancy_threshold', 20); @endphp
+                                <span class="badge {{ $g['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
                                     {{ number_format((float) $g['discrepancy'], 1) }}%
                                 </span>
                             @else

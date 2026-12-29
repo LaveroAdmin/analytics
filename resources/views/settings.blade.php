@@ -5,16 +5,30 @@
     $gaStatus = $gaStatus ?? 'none';
     $gaServiceEmail = $gaServiceEmail ?? '';
     $lastSync = $lastSync ?? null;
+    $dbStats = $dbStats ?? ['daily' => 0, 'pages' => 0, 'linked_pages' => 0, 'dimensions' => 0, 'min_date' => null, 'max_date' => null];
+    $scriptHeadPreview = $scriptHeadPreview ?? '';
+    $scriptBodyPreview = $scriptBodyPreview ?? '';
 
     $statusBadge = static function (string $status): array {
         return match ($status) {
-            'full'   => ['cls' => 'bg-success', 'label' => trans('lavero-admin-analytics::analytics.status_full')],
-            'script' => ['cls' => 'bg-warning text-dark', 'label' => trans('lavero-admin-analytics::analytics.status_script_only')],
-            default  => ['cls' => 'bg-secondary', 'label' => trans('lavero-admin-analytics::analytics.not_configured')],
+            'full'   => ['cls' => 'anl-badge-up', 'label' => trans('lavero-admin-analytics::analytics.status_full')],
+            'script' => ['cls' => 'anl-badge-warn', 'label' => trans('lavero-admin-analytics::analytics.status_script_only')],
+            default  => ['cls' => 'anl-badge-neutral', 'label' => trans('lavero-admin-analytics::analytics.not_configured')],
         };
     };
     $ymBadge = $statusBadge($ymStatus);
     $gaBadge = $statusBadge($gaStatus);
+
+    $syncLabel = static function (string $prefix, ?string $value): string {
+        $v = trim((string) $value);
+        if ($v === '') {
+            return '—';
+        }
+        $key = 'lavero-admin-analytics::analytics.' . $prefix . '_' . $v;
+        $translated = trans($key);
+
+        return $translated !== $key ? $translated : $v;
+    };
 @endphp
 
 {{-- Top Connection Overview --}}
@@ -87,7 +101,7 @@
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#anl-tab-logs" type="button" role="tab">
                     <i class="icon-history"></i>{{ trans('lavero-admin-analytics::analytics.tab_logs') }}
                     @if($logs->isNotEmpty())
-                        <span class="badge bg-light text-muted border ms-1">{{ $logs->count() }}</span>
+                        <span class="badge anl-badge-neutral ms-1">{{ $logs->count() }}</span>
                     @endif
                 </button>
             </li>
@@ -171,10 +185,14 @@
                                         <button type="button" class="btn btn-sm btn-outline-success text-nowrap" id="anl-test-ym">
                                             <i class="icon-check-circle me-1"></i>{{ trans('lavero-admin-analytics::analytics.test_connection') }}
                                         </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="anl-load-ym-counters">
+                                            <i class="icon-list me-1"></i>{{ trans('lavero-admin-analytics::analytics.load_ym_counters_btn') }}
+                                        </button>
                                         <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" id="anl-import-ym-goals">
                                             <i class="icon-download me-1"></i>{{ trans('lavero-admin-analytics::analytics.import_ym_goals_btn') }}
                                         </button>
                                     </div>
+                                    <div id="anl-ym-counters-box" class="d-none mt-2 d-flex flex-column gap-2"></div>
 
                                     {{-- Step-by-step YM OAuth helper --}}
                                     <details class="anl-details mt-3">
@@ -426,6 +444,32 @@
                                 </button>
                             </div>
                         </div>
+
+                        <div class="col-12">
+                            <details class="anl-details">
+                                <summary><i class="icon-code me-2 text-muted"></i>{{ trans('lavero-admin-analytics::analytics.script_preview_title') }}</summary>
+                                <div class="anl-details-body d-flex flex-column gap-3">
+                                    @if($scriptHeadPreview === '' && $scriptBodyPreview === '')
+                                        <div class="small text-muted">{{ trans('lavero-admin-analytics::analytics.script_preview_empty') }}</div>
+                                    @else
+                                        <div>
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1 small">
+                                                <strong>&lt;head&gt; (<code>@@analyticsScripts</code>)</strong>
+                                                <button type="button" class="btn btn-xs btn-outline-secondary" data-anl-copy="#anl-preview-head">{{ trans('lavero-admin-analytics::analytics.copy') }}</button>
+                                            </div>
+                                            <pre id="anl-preview-head" class="anl-code-preview">{{ $scriptHeadPreview ?: '—' }}</pre>
+                                        </div>
+                                        <div>
+                                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1 small">
+                                                <strong>&lt;body&gt; (<code>@@analyticsBody</code>)</strong>
+                                                <button type="button" class="btn btn-xs btn-outline-secondary" data-anl-copy="#anl-preview-body">{{ trans('lavero-admin-analytics::analytics.copy') }}</button>
+                                            </div>
+                                            <pre id="anl-preview-body" class="anl-code-preview">{{ $scriptBodyPreview ?: '—' }}</pre>
+                                        </div>
+                                    @endif
+                                </div>
+                            </details>
+                        </div>
                     </div>
                 </div>
 
@@ -479,6 +523,29 @@
                             <input type="number" name="retention_days" min="30" max="1825" class="form-control" value="{{ $settings['retention_days'] ?? '400' }}">
                         </div>
 
+                        <div class="col-12 col-md-4">
+                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.default_period_label') }}</label>
+                            <select name="default_period" class="form-select">
+                                @foreach([7, 14, 30, 90, 365] as $dp)
+                                    <option value="{{ $dp }}" @selected((int) ($settings['default_period'] ?? 30) === $dp)>{{ trans('lavero-admin-analytics::analytics.last_n_days', ['days' => $dp]) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.discrepancy_threshold_label') }}</label>
+                            <div class="input-group">
+                                <input type="number" name="discrepancy_threshold" min="5" max="100" class="form-control" value="{{ $settings['discrepancy_threshold'] ?? '20' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.high_bounce_threshold_label') }}</label>
+                            <div class="input-group">
+                                <input type="number" name="high_bounce_threshold" min="20" max="100" class="form-control" value="{{ $settings['high_bounce_threshold'] ?? '65' }}">
+                                <span class="input-group-text">%</span>
+                            </div>
+                        </div>
+
                         <div class="col-12">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" name="sync_auto_match_content" id="sync_auto_match" value="1" @checked(($settings['sync_auto_match_content'] ?? '1') === '1')>
@@ -502,12 +569,47 @@
 
                 {{-- TAB 4: Sync Logs (actions outside form via separate buttons/form below) --}}
                 <div class="tab-pane fade" id="anl-tab-logs" role="tabpanel">
+                    {{-- DB storage summary --}}
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="anl-db-stat">
+                                <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.db_stat_daily') }}</div>
+                                <div class="fw-bold fs-5">{{ number_format((int) $dbStats['daily']) }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="anl-db-stat">
+                                <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.db_stat_pages') }}</div>
+                                <div class="fw-bold fs-5">{{ number_format((int) $dbStats['pages']) }}</div>
+                                <div class="text-muted" style="font-size:0.75rem;">{{ trans('lavero-admin-analytics::analytics.db_stat_linked', ['count' => number_format((int) $dbStats['linked_pages'])]) }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="anl-db-stat">
+                                <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.db_stat_dimensions') }}</div>
+                                <div class="fw-bold fs-5">{{ number_format((int) $dbStats['dimensions']) }}</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="anl-db-stat">
+                                <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.db_stat_range') }}</div>
+                                <div class="fw-semibold small mt-1">
+                                    @if($dbStats['min_date'] && $dbStats['max_date'])
+                                        {{ substr((string) $dbStats['min_date'], 0, 10) }} – {{ substr((string) $dbStats['max_date'], 0, 10) }}
+                                    @else
+                                        —
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border" style="background:var(--code-bg,#f8fafc);">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <select id="anl-manual-sync-provider" class="form-select form-select-sm" style="width:auto;">
                                 <option value="all">{{ trans('lavero-admin-analytics::analytics.all_providers') }}</option>
-                                <option value="yandex">Yandex Metrika</option>
-                                <option value="google">Google Analytics 4</option>
+                                <option value="yandex">{{ trans('lavero-admin-analytics::analytics.provider_yandex') }}</option>
+                                <option value="google">{{ trans('lavero-admin-analytics::analytics.provider_google') }}</option>
                             </select>
                             <select id="anl-manual-sync-days" class="form-select form-select-sm" style="width:auto;">
                                 <option value="7">7{{ trans('lavero-admin-analytics::analytics.days_short') }}</option>
@@ -524,11 +626,16 @@
                             </button>
                         </div>
 
-                        @if($logs->isNotEmpty())
-                            <button type="submit" form="anl-clear-logs-form" class="btn btn-sm btn-outline-danger text-nowrap">
-                                <i class="icon-trash-alt me-1"></i>{{ trans('lavero-admin-analytics::analytics.clear_logs') }}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="submit" form="anl-prune-form" class="btn btn-sm btn-outline-warning text-nowrap">
+                                <i class="icon-broom me-1"></i>{{ trans('lavero-admin-analytics::analytics.prune_old_btn') }}
                             </button>
-                        @endif
+                            @if($logs->isNotEmpty())
+                                <button type="submit" form="anl-clear-logs-form" class="btn btn-sm btn-outline-danger text-nowrap">
+                                    <i class="icon-trash-alt me-1"></i>{{ trans('lavero-admin-analytics::analytics.clear_logs') }}
+                                </button>
+                            @endif
+                        </div>
                     </div>
 
                     <div class="table-responsive border rounded">
@@ -546,20 +653,28 @@
                             </thead>
                             <tbody>
                             @forelse($logs as $log)
+                                @php
+                                    $logBadgeCls = match ($log->status) {
+                                        'success' => 'anl-badge-up',
+                                        'partial' => 'anl-badge-warn',
+                                        'failed'  => 'anl-badge-down',
+                                        default   => 'anl-badge-neutral',
+                                    };
+                                @endphp
                                 <tr>
                                     <td>{{ $log->id }}</td>
                                     <td class="text-nowrap">
-                                        <span class="badge bg-light text-dark border me-1">{{ $log->provider }}</span>
-                                        <span class="text-muted">{{ $log->trigger }}</span>
+                                        <span class="badge anl-badge-neutral me-1">{{ $syncLabel('provider', $log->provider) }}</span>
+                                        <span class="text-muted">{{ $syncLabel('trigger', $log->trigger) }}</span>
                                     </td>
                                     <td class="text-nowrap">{{ $log->date_from?->format('Y-m-d') }} – {{ $log->date_to?->format('Y-m-d') }}</td>
                                     <td>
-                                        <span class="badge {{ $log->status === 'success' ? 'bg-success' : ($log->status === 'partial' ? 'bg-warning text-dark' : ($log->status === 'failed' ? 'bg-danger' : 'bg-secondary')) }}">
-                                            {{ $log->status }}
+                                        <span class="badge {{ $logBadgeCls }}">
+                                            {{ $syncLabel('sync_status', $log->status) }}
                                         </span>
                                     </td>
                                     <td class="text-end text-nowrap">{{ number_format((int) $log->rows_synced) }}</td>
-                                    <td class="text-end text-nowrap">{{ number_format((int) $log->duration_ms) }} ms</td>
+                                    <td class="text-end text-nowrap">{{ number_format((int) $log->duration_ms) }} {{ trans('lavero-admin-analytics::analytics.ms_short') }}</td>
                                     <td class="text-muted text-break" style="min-width:180px;max-width:340px;">{{ $log->message }}</td>
                                 </tr>
                             @empty
@@ -593,7 +708,10 @@
     </div>
 </div>
 
-{{-- Separate form for clearing sync logs (HTML forbids nested forms) --}}
+{{-- Separate forms for maintenance actions (HTML forbids nested forms) --}}
+<form id="anl-prune-form" method="POST" action="{{ route('analytics.settings.prune') }}" class="d-none">
+    @csrf
+</form>
 <form id="anl-clear-logs-form" method="POST" action="{{ route('analytics.settings.clear-logs') }}" class="d-none">
     @csrf
 </form>
@@ -610,7 +728,11 @@
         notDetected: @json(trans('lavero-admin-analytics::analytics.quick_paste_none')),
         jsonValid: @json(trans('lavero-admin-analytics::analytics.json_valid_loaded')),
         jsonInvalid: @json(trans('lavero-admin-analytics::analytics.invalid_service_account_json')),
-        testing: @json(trans('lavero-admin-analytics::analytics.testing_connection'))
+        testing: @json(trans('lavero-admin-analytics::analytics.testing_connection')),
+        importedGoals: @json(trans('lavero-admin-analytics::analytics.js_imported_goals')),
+        noCounters: @json(trans('lavero-admin-analytics::analytics.js_no_counters')),
+        counterSelected: @json(trans('lavero-admin-analytics::analytics.js_counter_selected')),
+        requestFailed: @json(trans('lavero-admin-analytics::analytics.request_failed'))
     };
 
     var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
@@ -836,6 +958,76 @@
         });
     }
 
+    var loadYmBtn = document.getElementById('anl-load-ym-counters');
+    var countersBox = document.getElementById('anl-ym-counters-box');
+    if (loadYmBtn && countersBox && !loadYmBtn.getAttribute('data-bound')) {
+        loadYmBtn.setAttribute('data-bound', '1');
+        loadYmBtn.addEventListener('click', function () {
+            loadYmBtn.disabled = true;
+            setStatus(ymStatusBox, 'alert-secondary', labels.testing);
+            fetch(@json(route('analytics.settings.yandex-counters')), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    yandex_oauth_token: (document.getElementById('yandex_oauth_token')?.value || '').trim()
+                })
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                loadYmBtn.disabled = false;
+                countersBox.innerHTML = '';
+                if (!res || !res.ok) {
+                    setStatus(ymStatusBox, 'alert-danger', (res && res.error) ? res.error : labels.requestFailed);
+                    countersBox.classList.add('d-none');
+                    return;
+                }
+                var list = res.counters || [];
+                if (!list.length) {
+                    setStatus(ymStatusBox, 'alert-warning', labels.noCounters);
+                    countersBox.classList.add('d-none');
+                    return;
+                }
+                ymStatusBox.classList.add('d-none');
+                list.forEach(function (c) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'anl-counter-item small';
+                    var left = document.createElement('div');
+                    var nameEl = document.createElement('div');
+                    nameEl.className = 'fw-semibold';
+                    nameEl.textContent = c.name || c.site || c.id;
+                    var siteEl = document.createElement('div');
+                    siteEl.className = 'text-muted';
+                    siteEl.textContent = c.site || '';
+                    left.appendChild(nameEl);
+                    if (c.site) left.appendChild(siteEl);
+                    var badge = document.createElement('span');
+                    badge.className = 'badge anl-badge-neutral font-monospace';
+                    badge.textContent = c.id;
+                    btn.appendChild(left);
+                    btn.appendChild(badge);
+                    btn.addEventListener('click', function () {
+                        var idEl = document.getElementById('yandex_counter_id');
+                        var enEl = document.getElementById('yandex_enabled');
+                        if (idEl) idEl.value = c.id;
+                        if (enEl) enEl.checked = true;
+                        setStatus(ymStatusBox, 'alert-success', labels.counterSelected.replace(':id', c.id).replace(':name', c.name || c.site || c.id));
+                    });
+                    countersBox.appendChild(btn);
+                });
+                countersBox.classList.remove('d-none');
+            })
+            .catch(function (err) {
+                loadYmBtn.disabled = false;
+                setStatus(ymStatusBox, 'alert-danger', err.message || labels.requestFailed);
+            });
+        });
+    }
+
     var importYmBtn = document.getElementById('anl-import-ym-goals');
     if (importYmBtn && !importYmBtn.getAttribute('data-bound')) {
         importYmBtn.setAttribute('data-bound', '1');
@@ -850,14 +1042,14 @@
             .then(function (res) {
                 importYmBtn.disabled = false;
                 if (res.ok) {
-                    setStatus(ymStatusBox, 'alert-success', 'Imported: ' + res.imported + ' / ' + res.total);
+                    setStatus(ymStatusBox, 'alert-success', labels.importedGoals.replace(':imported', String(res.imported)).replace(':total', String(res.total)));
                 } else {
-                    setStatus(ymStatusBox, 'alert-danger', res.error || 'Error');
+                    setStatus(ymStatusBox, 'alert-danger', res.error || labels.requestFailed);
                 }
             })
             .catch(function (err) {
                 importYmBtn.disabled = false;
-                setStatus(ymStatusBox, 'alert-danger', err.message || 'Request failed');
+                setStatus(ymStatusBox, 'alert-danger', err.message || labels.requestFailed);
             });
         });
     }

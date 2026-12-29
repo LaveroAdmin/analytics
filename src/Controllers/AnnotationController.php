@@ -41,8 +41,11 @@ class AnnotationController extends AdminController
         $grid->column('title', trans('lavero-admin-analytics::analytics.annotation_title'))->sortable();
         $grid->column('category', trans('lavero-admin-analytics::analytics.category'))->display(function ($v) {
             $color = e($this->color ?: AnalyticsAnnotation::colorForCategory((string) $v));
+            $key = 'lavero-admin-analytics::analytics.cat_' . (string) $v;
+            $label = trans($key);
+            $text = $label !== $key ? $label : ucfirst((string) $v);
 
-            return '<span class="badge" style="background-color:' . $color . ';">' . e(ucfirst((string) $v)) . '</span>';
+            return '<span class="badge" style="background-color:' . $color . ';color:#fff;">' . e($text) . '</span>';
         });
         $grid->column('url_path', trans('lavero-admin-analytics::analytics.page_path'))->display(fn ($v) => $v ? '<code>' . e($v) . '</code>' : '—');
         $grid->column('notes', trans('lavero-admin-analytics::analytics.notes'))->limit(80);
@@ -62,7 +65,12 @@ class AnnotationController extends AdminController
         $show = new Show(AnalyticsAnnotation::findOrFail($id));
         $show->field('event_date', trans('lavero-admin-analytics::analytics.annotation_date'));
         $show->field('title', trans('lavero-admin-analytics::analytics.annotation_title'));
-        $show->field('category', trans('lavero-admin-analytics::analytics.category'));
+        $show->field('category', trans('lavero-admin-analytics::analytics.category'))->as(function ($v) {
+            $key = 'lavero-admin-analytics::analytics.cat_' . (string) $v;
+            $label = trans($key);
+
+            return $label !== $key ? $label : ucfirst((string) $v);
+        });
         $show->field('color', trans('lavero-admin-analytics::analytics.annotation_color'));
         $show->field('url_path', trans('lavero-admin-analytics::analytics.page_path'));
         $show->field('notes', trans('lavero-admin-analytics::analytics.notes'));

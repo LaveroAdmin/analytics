@@ -20,10 +20,10 @@ php artisan admin:import analytics
 
 - **Pure-PHP API Sync (Zero Heavy SDKs):** Direct REST integration with Yandex Metrika Reporting/Management API v1 and Google Analytics Data API v1beta (RS256 JWT Service Account or OAuth2 Refresh Token)
 - **Combined & Comparative Analytics:** View combined metrics (`smart`, `average`, `sum`, `primary_fallback`), side-by-side YM vs GA4 discrepancy matrices, coverage audit, Site Health Score (0–100), and automated insights
-- **Content Correlation:** Map any Eloquent model (`Post`, `Product`, `Page`) to synced page metrics, spot zero-traffic and high-bounce content, and surface optional SEO status badges from `laveroadmin/seo`
-- **Unified Traffic, Audience & Goals:** Normalized channel/device taxonomy across both providers, UTM campaigns, Yandex search phrases, geography, and unified conversion goals with Yandex goal import
-- **Tracking Script Injection & Unified JS Bridge:** Auto-inject Yandex Metrika, GA4 `gtag.js`, and GTM snippets (or place `@analyticsScripts` / `@analyticsBody` manually) with admin/IP/path/DNT exclusions and `window.LaveroAnalytics`
-- **Chart Annotations & Dashboard Widgets:** Release/SEO/campaign markers on SVG charts, `Analytics::dashboardWidget()`, `HasAnalyticsColumns` controller trait, `HasAnalytics` model trait, and Form `topPanel()` metrics bar
+- **Content Correlation:** Map any Eloquent model (`Post`, `Product`, `Page`) via the smart auto-discovery wizard (recursive model scan, column chips, live URL pattern preview against synced traffic) to spot zero-traffic and high-bounce content with optional SEO badges from `laveroadmin/seo`
+- **Unified Traffic, Audience & Goals:** Localized channel/device/goal-category taxonomy across both providers, UTM campaigns, Yandex search phrases, geography, and unified conversion goals with Yandex goal & counter auto-loading
+- **Tracking Script Injection & Live Preview:** Auto-inject Yandex Metrika, GA4 `gtag.js`, and GTM snippets (or place `@analyticsScripts` / `@analyticsBody` manually) with live HTML code preview, admin/IP/path/DNT exclusions, and `window.LaveroAnalytics`
+- **Chart Annotations & Dashboard Widgets:** Release/SEO/campaign markers on SVG charts, configurable alert thresholds (`discrepancy_threshold`, `high_bounce_threshold`), DB storage stats with 1-click retention pruning, `Analytics::dashboardWidget()`, `HasAnalyticsColumns` trait, `HasAnalytics` model trait, and Form `topPanel()` metrics bar
 - **Encrypted Credentials & Redacted Logs:** API tokens and Google Service Account JSON are encrypted at rest via `Crypt::encryptString()` and masked in UI/logs
 - **Full Localization:** English and Russian (`en` / `ru`)
 

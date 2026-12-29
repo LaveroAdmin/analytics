@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use LaveroAdmin\Admin\Analytics\Models\AnalyticsAnnotation;
 use LaveroAdmin\Admin\Analytics\Models\AnalyticsPageMetric;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
 use LaveroAdmin\Admin\Analytics\Services\AnalyticsSyncService;
 use LaveroAdmin\Admin\Analytics\Services\CombinedMetricsService;
 use LaveroAdmin\Admin\Analytics\Services\GoogleAnalyticsClient;
@@ -37,7 +38,7 @@ class OverviewController extends Controller
         GoogleAnalyticsClient $google
     ): Content {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );
@@ -152,7 +153,7 @@ class OverviewController extends Controller
     public function exportCsv(Request $request, CombinedMetricsService $metrics): StreamedResponse
     {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );

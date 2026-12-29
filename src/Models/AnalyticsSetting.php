@@ -108,6 +108,9 @@ class AnalyticsSetting extends Model
             'currency'                     => 'RUB',
 
             // Combined metrics & Sync
+            'default_period'               => '30',
+            'discrepancy_threshold'        => '20',
+            'high_bounce_threshold'        => '65',
             'combined_strategy'            => 'smart',
             'primary_provider'             => 'yandex',
             'sync_days_default'            => '30',

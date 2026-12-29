@@ -4,6 +4,7 @@ namespace LaveroAdmin\Admin\Analytics\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
 use LaveroAdmin\Admin\Analytics\Services\CombinedMetricsService;
 use LaveroAdmin\Admin\Facades\Admin;
 use LaveroAdmin\Admin\Layout\Content;
@@ -25,7 +26,7 @@ class AudienceController extends Controller
     public function index(Request $request, CombinedMetricsService $metrics): Content
     {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );
@@ -58,7 +59,7 @@ class AudienceController extends Controller
     public function exportCsv(Request $request, CombinedMetricsService $metrics): StreamedResponse
     {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );

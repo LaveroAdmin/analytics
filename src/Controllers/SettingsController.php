@@ -2,13 +2,18 @@
 
 namespace LaveroAdmin\Admin\Analytics\Controllers;
 
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Schema;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsDailyMetric;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsDimensionMetric;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsPageMetric;
 use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
 use LaveroAdmin\Admin\Analytics\Models\AnalyticsSyncLog;
+use LaveroAdmin\Admin\Analytics\Services\AnalyticsManager;
 use LaveroAdmin\Admin\Analytics\Services\AnalyticsSyncService;
 use LaveroAdmin\Admin\Analytics\Services\GoogleAnalyticsClient;
 use LaveroAdmin\Admin\Analytics\Services\YandexMetrikaClient;
@@ -53,26 +58,66 @@ class SettingsController extends Controller
 
         $logs = collect();
         $lastSync = null;
+        $conn = config('admin.database.connection') ?: config('database.default');
+        $dbStats = [
+            'daily'        => 0,
+            'pages'        => 0,
+            'linked_pages' => 0,
+            'dimensions'   => 0,
+            'min_date'     => null,
+            'max_date'     => null,
+        ];
+
         try {
-            $conn = config('admin.database.connection') ?: config('database.default');
             if (Schema::connection($conn)->hasTable((new AnalyticsSyncLog())->getTable())) {
                 $logs = AnalyticsSyncLog::query()->orderByDesc('id')->limit(20)->get();
                 $lastSync = $logs->first();
             }
+            if (Schema::connection($conn)->hasTable((new AnalyticsDailyMetric())->getTable())) {
+                $dbStats['daily'] = AnalyticsDailyMetric::count();
+                $dbStats['min_date'] = AnalyticsDailyMetric::min('date');
+                $dbStats['max_date'] = AnalyticsDailyMetric::max('date');
+            }
+            if (Schema::connection($conn)->hasTable((new AnalyticsPageMetric())->getTable())) {
+                $dbStats['pages'] = AnalyticsPageMetric::count();
+                $dbStats['linked_pages'] = AnalyticsPageMetric::whereNotNull('model_type')->where('model_type', '!=', '')->count();
+            }
+            if (Schema::connection($conn)->hasTable((new AnalyticsDimensionMetric())->getTable())) {
+                $dbStats['dimensions'] = AnalyticsDimensionMetric::count();
+            }
         } catch (\Throwable) {
         }
 
-        return Admin::content(static function (Content $content) use ($settings, $secrets, $logs, $ymStatus, $gaStatus, $gaServiceEmail, $lastSync): void {
+        /** @var AnalyticsManager $manager */
+        $manager = app('lavero.analytics');
+        $scriptHeadPreview = $manager->renderPreview('head');
+        $scriptBodyPreview = $manager->renderPreview('body');
+
+        return Admin::content(static function (Content $content) use (
+            $settings,
+            $secrets,
+            $logs,
+            $ymStatus,
+            $gaStatus,
+            $gaServiceEmail,
+            $lastSync,
+            $dbStats,
+            $scriptHeadPreview,
+            $scriptBodyPreview
+        ): void {
             $content->header(trans('lavero-admin-analytics::analytics.settings_title'));
             $content->description(trans('lavero-admin-analytics::analytics.settings_desc'));
             $content->body(view('lavero-admin-analytics::settings', [
-                'settings'       => $settings,
-                'secrets'        => $secrets,
-                'logs'           => $logs,
-                'ymStatus'       => $ymStatus,
-                'gaStatus'       => $gaStatus,
-                'gaServiceEmail' => $gaServiceEmail,
-                'lastSync'       => $lastSync,
+                'settings'          => $settings,
+                'secrets'           => $secrets,
+                'logs'              => $logs,
+                'ymStatus'          => $ymStatus,
+                'gaStatus'          => $gaStatus,
+                'gaServiceEmail'    => $gaServiceEmail,
+                'lastSync'          => $lastSync,
+                'dbStats'           => $dbStats,
+                'scriptHeadPreview' => $scriptHeadPreview,
+                'scriptBodyPreview' => $scriptBodyPreview,
             ])->render());
         });
     }
@@ -117,6 +162,9 @@ class SettingsController extends Controller
             'exclude_paths',
             'exclude_ips',
             'currency',
+            'default_period',
+            'discrepancy_threshold',
+            'high_bounce_threshold',
             'combined_strategy',
             'primary_provider',
             'sync_days_default',
@@ -198,6 +246,16 @@ class SettingsController extends Controller
             }
         }
 
+        if (isset($values['default_period']) && !in_array((int) $values['default_period'], [7, 14, 30, 90, 365], true)) {
+            $values['default_period'] = '30';
+        }
+        if (isset($values['discrepancy_threshold'])) {
+            $values['discrepancy_threshold'] = (string) max(5, min(100, (int) $values['discrepancy_threshold']));
+        }
+        if (isset($values['high_bounce_threshold'])) {
+            $values['high_bounce_threshold'] = (string) max(20, min(100, (int) $values['high_bounce_threshold']));
+        }
+
         $clearSecrets = array_filter((array) $request->input('clear_secrets', []), 'is_string');
         AnalyticsSetting::setMany($values, $clearSecrets);
 
@@ -276,6 +334,45 @@ class SettingsController extends Controller
     public function importYandexGoals(AnalyticsSyncService $syncService): JsonResponse
     {
         return response()->json($syncService->importYandexGoals());
+    }
+
+    /**
+     * Fetch the list of Yandex Metrika counters accessible by the provided or stored OAuth token.
+     *
+     * @param Request             $request Current HTTP request.
+     * @param YandexMetrikaClient $yandex  Yandex Metrika client.
+     *
+     * @return JsonResponse
+     */
+    public function fetchYandexCounters(Request $request, YandexMetrikaClient $yandex): JsonResponse
+    {
+        $token = $request->input('yandex_oauth_token');
+
+        return response()->json($yandex->fetchCounters(is_scalar($token) ? (string) $token : null));
+    }
+
+    /**
+     * Prune metrics and sync logs older than the configured retention window.
+     *
+     * @return RedirectResponse
+     */
+    public function prune(): RedirectResponse
+    {
+        $days = max(30, AnalyticsSetting::getInt('retention_days', 400));
+        $cutoff = Carbon::today()->subDays($days)->format('Y-m-d');
+
+        $deleted = 0;
+        $deleted += AnalyticsDailyMetric::where('date', '<', $cutoff)->delete();
+        $deleted += AnalyticsPageMetric::where('date', '<', $cutoff)->delete();
+        $deleted += AnalyticsDimensionMetric::where('date', '<', $cutoff)->delete();
+        $deleted += AnalyticsSyncLog::where('created_at', '<', Carbon::today()->subDays(min(90, $days)))->delete();
+
+        admin_toastr(
+            trans('lavero-admin-analytics::analytics.pruned_ok', ['count' => $deleted, 'date' => $cutoff]),
+            'success'
+        );
+
+        return redirect()->route('analytics.settings');
     }
 
     /**

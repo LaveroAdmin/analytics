@@ -9,6 +9,7 @@
 @php
     $sum = $report['summary'];
     $view = $report['view'];
+    $highBounceThreshold = (float) \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('high_bounce_threshold', 65);
     $fmtDuration = static fn (float $s): string => sprintf('%d:%02d', intdiv((int) round($s), 60), ((int) round($s)) % 60);
 @endphp
 
@@ -127,7 +128,7 @@
                         <td>
                             <div class="d-flex flex-wrap align-items-center gap-2">
                                 @if($row['source_label'])
-                                    <span class="badge bg-light text-dark border">{{ $row['source_label'] }}</span>
+                                    <span class="badge anl-badge-neutral">{{ $row['source_label'] }}</span>
                                 @endif
                                 <a href="{{ route('analytics.content.page', ['path' => $row['path'], 'preset' => $report['period']['days']]) }}" class="fw-semibold text-decoration-none">
                                     {{ $row['title'] }}
@@ -148,15 +149,15 @@
                         <td class="text-end">
                             @php $pct = (float) ($row['trend']['pct'] ?? 0); @endphp
                             @if(($row['trend']['direction'] ?? 'flat') === 'up')
-                                <span class="badge bg-success bg-opacity-10 text-success">+{{ $pct }}%</span>
+                                <span class="badge anl-badge-up">+{{ $pct }}%</span>
                             @elseif(($row['trend']['direction'] ?? 'flat') === 'down')
-                                <span class="badge bg-danger bg-opacity-10 text-danger">{{ $pct }}%</span>
+                                <span class="badge anl-badge-down">{{ $pct }}%</span>
                             @else
                                 <span class="text-muted small">0%</span>
                             @endif
                         </td>
                         <td class="text-end">
-                            <span class="badge {{ $row['bounce_rate'] >= 60 ? 'bg-danger bg-opacity-10 text-danger' : 'bg-light text-dark border' }}">
+                            <span class="badge {{ $row['bounce_rate'] >= $highBounceThreshold ? 'anl-badge-down' : 'anl-badge-neutral' }}">
                                 {{ number_format((float) $row['bounce_rate'], 1) }}%
                             </span>
                         </td>
@@ -165,11 +166,11 @@
                             <td class="text-center">
                                 @if($row['seo'])
                                     @if(!empty($row['seo']['noindex']))
-                                        <span class="badge bg-danger">noindex</span>
+                                        <span class="badge anl-badge-down">noindex</span>
                                     @elseif(!empty($row['seo']['has_title']))
-                                        <span class="badge bg-success">OK</span>
+                                        <span class="badge anl-badge-up">{{ trans('lavero-admin-analytics::analytics.status_ok') }}</span>
                                     @else
-                                        <span class="badge bg-warning text-dark">no-title</span>
+                                        <span class="badge anl-badge-warn">{{ trans('lavero-admin-analytics::analytics.seo_no_title') }}</span>
                                     @endif
                                 @else
                                     <span class="text-muted small">—</span>

@@ -5,6 +5,7 @@ namespace LaveroAdmin\Admin\Analytics\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
 use LaveroAdmin\Admin\Analytics\Services\CombinedMetricsService;
 use LaveroAdmin\Admin\Analytics\Services\ContentCorrelationService;
 use LaveroAdmin\Admin\Facades\Admin;
@@ -31,7 +32,7 @@ class ContentAnalyticsController extends Controller
         ContentCorrelationService $contentService
     ): Content {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );
@@ -72,7 +73,7 @@ class ContentAnalyticsController extends Controller
     ): Content {
         $path = (string) $request->query('path', '/');
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );
@@ -125,7 +126,7 @@ class ContentAnalyticsController extends Controller
         ContentCorrelationService $contentService
     ): StreamedResponse {
         $period = $metrics->resolvePeriod(
-            $request->query('preset', 30),
+            $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
             $request->query('to')
         );

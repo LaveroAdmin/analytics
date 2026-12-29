@@ -159,6 +159,54 @@ class AnalyticsManager
     }
 
     /**
+     * Render a preview of the generated tracking HTML ignoring request/admin exclusions.
+     *
+     * @param string $part Snippet part (`head` or `body`).
+     *
+     * @return string
+     */
+    public function renderPreview(string $part = 'head'): string
+    {
+        $chunks = [];
+        $ymEnabled = AnalyticsSetting::getBool('yandex_enabled', false);
+        $ymId = $this->validYandexId(AnalyticsSetting::getValue('yandex_counter_id', ''));
+        $gaEnabled = AnalyticsSetting::getBool('google_enabled', false);
+        $gaId = $this->validGaId(AnalyticsSetting::getValue('google_measurement_id', ''));
+        $gtmId = $this->validGtmId(AnalyticsSetting::getValue('google_gtm_id', ''));
+
+        if ($part === 'body') {
+            if ($gaEnabled && $gtmId !== '') {
+                $safeGtm = htmlspecialchars($gtmId, ENT_QUOTES, 'UTF-8');
+                $chunks[] = '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=' . $safeGtm . '" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>';
+            }
+            if ($ymEnabled && $ymId !== '') {
+                $safeYm = htmlspecialchars($ymId, ENT_QUOTES, 'UTF-8');
+                $chunks[] = '<noscript><div><img src="https://mc.yandex.ru/watch/' . $safeYm . '" style="position:absolute; left:-9999px;" alt="" /></div></noscript>';
+            }
+
+            return implode("\n", $chunks);
+        }
+
+        if ($gaEnabled && $gtmId !== '') {
+            $chunks[] = $this->renderGtmHead($gtmId);
+        }
+        if ($gaEnabled && $gaId !== '') {
+            $chunks[] = $this->renderGa4Head($gaId);
+        }
+        if ($ymEnabled && $ymId !== '') {
+            $chunks[] = $this->renderYandexHead($ymId);
+        }
+        if (!empty($chunks)) {
+            $prevQueue = $this->queuedEvents;
+            $this->queuedEvents = [];
+            $chunks[] = $this->renderBridgeScript($ymEnabled ? $ymId : '', $gaEnabled ? $gaId : '');
+            $this->queuedEvents = $prevQueue;
+        }
+
+        return implode("\n", $chunks);
+    }
+
+    /**
      * Render the `<head>` tracking snippets (GTM, GA4 gtag.js, Yandex Metrika, JS bridge).
      *
      * @param Request|null $request Optional HTTP request.

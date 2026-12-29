@@ -99,13 +99,17 @@ class Analytics extends Extension
             $conv = (int) $stats['conversions'];
             $deepDiveUrl = route('analytics.content.page', ['path' => $stats['path'], 'preset' => $days]);
 
-            $title = 'YM: ' . $ym . ' | GA: ' . $ga . ' | Bounce: ' . $stats['bounce_rate'] . '%';
-            $badgeClass = $pv === 0 ? 'bg-light text-muted border' : 'bg-success bg-opacity-10 text-success border border-success border-opacity-25';
+            $title = trans('lavero-admin-analytics::analytics.grid_views_tooltip', [
+                'ym'     => $ym,
+                'ga'     => $ga,
+                'bounce' => $stats['bounce_rate'],
+            ]);
+            $badgeClass = $pv === 0 ? 'anl-badge-neutral' : 'anl-badge-up';
 
             $html = '<a href="' . e($deepDiveUrl) . '" class="text-decoration-none d-inline-flex align-items-center gap-1" title="' . e($title) . '">';
             $html .= '<span class="badge ' . $badgeClass . '"><i class="icon-eye me-1"></i>' . e(number_format($pv)) . '</span>';
             if ($conv > 0) {
-                $html .= '<span class="badge bg-primary bg-opacity-10 text-primary"><i class="icon-bullseye me-1"></i>' . e(number_format($conv)) . '</span>';
+                $html .= '<span class="badge anl-badge-ga"><i class="icon-bullseye me-1"></i>' . e(number_format($conv)) . '</span>';
             }
             $html .= '</a>';
 
@@ -217,6 +221,8 @@ class Analytics extends Extension
             $router->resource('analytics/goals', 'LaveroAdmin\Admin\Analytics\Controllers\GoalController', ['as' => 'analytics']);
 
             $router->post('analytics/sources/rematch', 'LaveroAdmin\Admin\Analytics\Controllers\ContentSourceController@rematch')->name('analytics.sources.rematch');
+            $router->post('analytics/sources/inspect', 'LaveroAdmin\Admin\Analytics\Controllers\ContentSourceController@inspect')->name('analytics.sources.inspect');
+            $router->post('analytics/sources/preview', 'LaveroAdmin\Admin\Analytics\Controllers\ContentSourceController@preview')->name('analytics.sources.preview');
             $router->resource('analytics/sources', 'LaveroAdmin\Admin\Analytics\Controllers\ContentSourceController', ['as' => 'analytics']);
 
             $router->resource('analytics/annotations', 'LaveroAdmin\Admin\Analytics\Controllers\AnnotationController', ['as' => 'analytics']);
@@ -224,8 +230,10 @@ class Analytics extends Extension
             $router->get('analytics/settings', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@index')->name('analytics.settings');
             $router->post('analytics/settings', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@save')->name('analytics.settings.save');
             $router->post('analytics/settings/test-yandex', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@testYandex')->name('analytics.settings.test-yandex');
+            $router->post('analytics/settings/yandex-counters', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@fetchYandexCounters')->name('analytics.settings.yandex-counters');
             $router->post('analytics/settings/test-google', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@testGoogle')->name('analytics.settings.test-google');
             $router->post('analytics/settings/import-yandex-goals', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@importYandexGoals')->name('analytics.settings.import-yandex-goals');
+            $router->post('analytics/settings/prune', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@prune')->name('analytics.settings.prune');
             $router->post('analytics/settings/clear-logs', 'LaveroAdmin\Admin\Analytics\Controllers\SettingsController@clearSyncLogs')->name('analytics.settings.clear-logs');
         });
     }

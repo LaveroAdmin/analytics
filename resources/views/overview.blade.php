@@ -29,14 +29,14 @@
 
     $lineSeries = [];
     if ($data['mode'] === 'compare') {
-        $lineSeries[] = ['name' => 'Yandex Metrika', 'color' => '#FC3F1D', 'data' => $data['series']['yandex_visits'], 'fill' => true, 'fillOpacity' => 0.08];
-        $lineSeries[] = ['name' => 'Google Analytics 4', 'color' => '#4285F4', 'data' => $data['series']['google_visits'], 'fill' => true, 'fillOpacity' => 0.08];
+        $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.yandex_settings'), 'color' => '#FC3F1D', 'data' => $data['series']['yandex_visits'], 'fill' => true, 'fillOpacity' => 0.08];
+        $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.google_settings'), 'color' => '#4285F4', 'data' => $data['series']['google_visits'], 'fill' => true, 'fillOpacity' => 0.08];
         $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.mode_combined'), 'color' => '#10B981', 'data' => $data['series']['combined_visits'], 'width' => 1.8, 'dashed' => true];
     } elseif ($data['mode'] === 'yandex') {
-        $lineSeries[] = ['name' => 'Yandex Metrika', 'color' => '#FC3F1D', 'data' => $data['series']['yandex_visits'], 'fill' => true, 'fillOpacity' => 0.14];
+        $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.yandex_settings'), 'color' => '#FC3F1D', 'data' => $data['series']['yandex_visits'], 'fill' => true, 'fillOpacity' => 0.14];
         $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.prev_period'), 'color' => '#94a3b8', 'data' => $data['series']['prev_visits'], 'dashed' => true, 'width' => 1.6];
     } elseif ($data['mode'] === 'google') {
-        $lineSeries[] = ['name' => 'Google Analytics 4', 'color' => '#4285F4', 'data' => $data['series']['google_visits'], 'fill' => true, 'fillOpacity' => 0.14];
+        $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.google_settings'), 'color' => '#4285F4', 'data' => $data['series']['google_visits'], 'fill' => true, 'fillOpacity' => 0.14];
         $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.prev_period'), 'color' => '#94a3b8', 'data' => $data['series']['prev_visits'], 'dashed' => true, 'width' => 1.6];
     } else {
         $lineSeries[] = ['name' => trans('lavero-admin-analytics::analytics.mode_combined'), 'color' => '#10B981', 'data' => $data['series']['combined_visits'], 'fill' => true, 'fillOpacity' => 0.14];
@@ -81,13 +81,15 @@
         $dir = $delta['direction'] ?? 'flat';
         $pct = (float) ($delta['pct'] ?? 0);
         if ($dir === 'flat') {
-            return '<span class="badge bg-light text-muted border">0%</span>';
+            return '<span class="badge anl-badge-neutral">0%</span>';
         }
         $good = $invert ? ($dir === 'down') : ($dir === 'up');
-        $cls = $good ? 'bg-success bg-opacity-10 text-success' : 'bg-danger bg-opacity-10 text-danger';
+        $cls = $good ? 'anl-badge-up' : 'anl-badge-down';
         $sign = $pct > 0 ? '+' : '';
         return '<span class="badge ' . $cls . '">' . $sign . $pct . '%</span>';
     };
+    $discrepancyThreshold = (float) ($data['discrepancy_threshold'] ?? \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('discrepancy_threshold', 20));
+    $highBounceThreshold = (float) ($data['high_bounce_threshold'] ?? \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::getInt('high_bounce_threshold', 65));
 @endphp
 
 @if(!$yandexConfigured && !$googleConfigured)
@@ -112,18 +114,18 @@
             GA4: {{ $googleConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
         </span>
         @if($data['has_ym'] && $data['has_ga'])
-            <span class="badge {{ $data['discrepancy'] >= 20 ? 'bg-warning text-dark' : 'bg-light text-muted border' }}">
+            <span class="badge {{ $data['discrepancy'] >= $discrepancyThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
                 {{ trans('lavero-admin-analytics::analytics.discrepancy_badge', ['pct' => $data['discrepancy']]) }}
             </span>
         @endif
-        <span id="anl-realtime-pill" class="badge bg-light text-muted border d-none">
+        <span id="anl-realtime-pill" class="badge anl-badge-neutral d-none">
             <i class="icon-signal text-success me-1"></i><span id="anl-realtime-count">0</span> {{ trans('lavero-admin-analytics::analytics.online_now') }}
         </span>
     </div>
     <div class="text-muted">
         @if($data['last_sync'])
             {{ trans('lavero-admin-analytics::analytics.last_sync') }}: <strong>{{ $data['last_sync']['finished_at'] ?: '—' }}</strong>
-            ({{ number_format((int) $data['last_sync']['rows_synced']) }} rows)
+            ({{ trans('lavero-admin-analytics::analytics.rows_count', ['count' => number_format((int) $data['last_sync']['rows_synced'])]) }})
         @else
             {{ trans('lavero-admin-analytics::analytics.never_synced') }}
         @endif
@@ -348,7 +350,7 @@
                         <td class="text-end text-muted">{{ number_format((int) $page['ym_pageviews']) }}</td>
                         <td class="text-end text-muted">{{ number_format((int) $page['ga_pageviews']) }}</td>
                         <td class="text-end">
-                            <span class="badge {{ $page['bounce_rate'] >= 65 ? 'bg-danger bg-opacity-10 text-danger' : 'bg-light text-dark border' }}">
+                            <span class="badge {{ $page['bounce_rate'] >= $highBounceThreshold ? 'anl-badge-down' : 'anl-badge-neutral' }}">
                                 {{ number_format((float) $page['bounce_rate'], 1) }}%
                             </span>
                         </td>

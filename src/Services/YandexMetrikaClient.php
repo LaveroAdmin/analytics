@@ -156,6 +156,91 @@ class YandexMetrikaClient
     }
 
     /**
+     * Fetch the list of Yandex Metrika counters available to the OAuth token.
+     *
+     * @param string|null $tokenOverride Optional unsaved OAuth token.
+     *
+     * @return array<string, mixed>
+     */
+    public function fetchCounters(?string $tokenOverride = null): array
+    {
+        $token = ($tokenOverride !== null && trim($tokenOverride) !== '')
+            ? trim($tokenOverride)
+            : $this->oauthToken();
+
+        if ($token === '') {
+            return [
+                'ok'       => false,
+                'counters' => [],
+                'error'    => $this->t('err_ym_token_required', 'Yandex OAuth token is required.'),
+            ];
+        }
+
+        try {
+            $response = Http::timeout(15)
+                ->withHeaders([
+                    'Authorization' => 'OAuth ' . $token,
+                    'Accept'        => 'application/json',
+                ])
+                ->get(self::API_BASE . '/management/v1/counters', [
+                    'per_page' => 50,
+                ]);
+
+            if (!$response->successful()) {
+                return [
+                    'ok'       => false,
+                    'counters' => [],
+                    'error'    => $this->extractError($response->json(), $response->status(), $response->body()),
+                ];
+            }
+
+            $counters = [];
+            foreach ((array) ($response->json('counters') ?? []) as $item) {
+                if (!is_array($item) || empty($item['id'])) {
+                    continue;
+                }
+                $counters[] = [
+                    'id'     => (string) $item['id'],
+                    'name'   => (string) ($item['name'] ?? ('Counter ' . $item['id'])),
+                    'site'   => (string) ($item['site'] ?? ''),
+                    'status' => (string) ($item['status'] ?? ''),
+                ];
+            }
+
+            return [
+                'ok'       => true,
+                'counters' => $counters,
+                'error'    => null,
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'ok'       => false,
+                'counters' => [],
+                'error'    => AnalyticsSyncLog::redactSecrets($e->getMessage()),
+            ];
+        }
+    }
+
+    /**
+     * Resolve a localized message with safe fallback for standalone CLI usage.
+     *
+     * @param string $key     Translation key under `lavero-admin-analytics::analytics`.
+     * @param string $default English fallback text.
+     *
+     * @return string
+     */
+    protected function t(string $key, string $default): string
+    {
+        if (!function_exists('trans')) {
+            return $default;
+        }
+        $full = 'lavero-admin-analytics::analytics.' . $key;
+        $val = trans($full);
+
+        return ($val !== $full && is_string($val)) ? $val : $default;
+    }
+
+    /**
      * Fetch goals defined on the Yandex Metrika counter.
      *
      * @return array<int, array<string, mixed>>

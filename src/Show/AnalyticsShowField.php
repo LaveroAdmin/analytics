@@ -72,8 +72,8 @@ class AnalyticsShowField extends AbstractField
 
         $html .= '<div class="d-flex flex-wrap align-items-center justify-content-between gap-3">';
         $html .= '<div class="d-flex flex-wrap gap-2 small">';
-        $html .= '<span class="badge" style="background-color:#FC3F1D;">YM: ' . e(number_format((int) $stats['ym_pageviews'])) . '</span>';
-        $html .= '<span class="badge" style="background-color:#4285F4;">GA: ' . e(number_format((int) $stats['ga_pageviews'])) . '</span>';
+        $html .= '<span class="badge" style="background-color:#FC3F1D;color:#fff;">YM: ' . e(number_format((int) $stats['ym_pageviews'])) . '</span>';
+        $html .= '<span class="badge" style="background-color:#4285F4;color:#fff;">GA4: ' . e(number_format((int) $stats['ga_pageviews'])) . '</span>';
         $html .= '<span class="text-muted">' . e(trans('lavero-admin-analytics::analytics.last_n_days', ['days' => $days])) . '</span>';
         $html .= '</div>';
         $html .= $sparkline;
