@@ -103,7 +103,7 @@
 @endif
 
 {{-- Provider status strip --}}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 small">
+<div class="anl-status-strip mb-3 small">
     <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="badge {{ $yandexConfigured ? 'anl-badge-ym' : 'bg-secondary' }}">
             YM: {{ $yandexConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
@@ -137,9 +137,9 @@
             <div class="card-body d-flex align-items-start justify-content-between gap-2">
                 <div class="min-w-0">
                     <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.kpi_visits') }}</div>
-                    <div class="fs-3 fw-bold lh-sm mb-1">{{ number_format((int) $kpis['visits']) }} {!! $deltaBadge($deltas['visits']) !!}</div>
-                    <div class="small text-muted">
-                        <span class="me-2"><span class="anl-legend-dot anl-dot-ym"></span>{{ number_format((int) $ym['visits']) }}</span>
+                    <div class="anl-kpi-value"><span class="fs-3 fw-bold">{{ number_format((int) $kpis['visits']) }}</span>{!! $deltaBadge($deltas['visits']) !!}</div>
+                    <div class="small text-muted d-flex flex-wrap gap-2">
+                        <span><span class="anl-legend-dot anl-dot-ym"></span>{{ number_format((int) $ym['visits']) }}</span>
                         <span><span class="anl-legend-dot anl-dot-ga"></span>{{ number_format((int) $ga['visits']) }}</span>
                     </div>
                 </div>
@@ -153,7 +153,7 @@
             <div class="card-body d-flex align-items-start justify-content-between gap-2">
                 <div class="min-w-0">
                     <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.kpi_users') }}</div>
-                    <div class="fs-3 fw-bold lh-sm mb-1">{{ number_format((int) $kpis['users']) }} {!! $deltaBadge($deltas['users']) !!}</div>
+                    <div class="anl-kpi-value"><span class="fs-3 fw-bold">{{ number_format((int) $kpis['users']) }}</span>{!! $deltaBadge($deltas['users']) !!}</div>
                     <div class="small text-muted">
                         {{ trans('lavero-admin-analytics::analytics.kpi_pageviews') }}: <strong>{{ number_format((int) $kpis['pageviews']) }}</strong>
                     </div>
@@ -168,7 +168,7 @@
             <div class="card-body d-flex align-items-start justify-content-between gap-2">
                 <div class="min-w-0">
                     <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.kpi_bounce_rate') }}</div>
-                    <div class="fs-3 fw-bold lh-sm mb-1">{{ number_format((float) $kpis['bounce_rate'], 1) }}% {!! $deltaBadge($deltas['bounce_rate'], true) !!}</div>
+                    <div class="anl-kpi-value"><span class="fs-3 fw-bold">{{ number_format((float) $kpis['bounce_rate'], 1) }}%</span>{!! $deltaBadge($deltas['bounce_rate'], true) !!}</div>
                     <div class="small text-muted">
                         {{ trans('lavero-admin-analytics::analytics.kpi_duration') }}: <strong>{{ $fmtDuration((float) $kpis['avg_duration']) }}</strong>
                         · {{ trans('lavero-admin-analytics::analytics.kpi_depth') }}: <strong>{{ number_format((float) $kpis['page_depth'], 2) }}</strong>
@@ -184,7 +184,7 @@
             <div class="card-body d-flex align-items-start justify-content-between gap-2">
                 <div class="min-w-0">
                     <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.kpi_conversions') }}</div>
-                    <div class="fs-3 fw-bold lh-sm mb-1">{{ number_format((int) $kpis['conversions']) }} {!! $deltaBadge($deltas['conversions']) !!}</div>
+                    <div class="anl-kpi-value"><span class="fs-3 fw-bold">{{ number_format((int) $kpis['conversions']) }}</span>{!! $deltaBadge($deltas['conversions']) !!}</div>
                     <div class="small text-muted">
                         CR: <strong>{{ number_format((float) $kpis['conversion_rate'], 2) }}%</strong>
                         @if((float) $kpis['revenue'] > 0)
@@ -203,18 +203,18 @@
     <div class="col-12 col-xl-8">
         <div class="card anl-card h-100">
             <div class="card-header">
-                <h5 class="card-title"><i class="icon-chart-area me-2 text-primary"></i>{{ trans('lavero-admin-analytics::analytics.visits_dynamics') }}</h5>
-                <div class="d-flex flex-wrap align-items-center gap-3 small">
+                <h5 class="card-title"><i class="icon-chart-area text-primary"></i>{{ trans('lavero-admin-analytics::analytics.visits_dynamics') }}</h5>
+                <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3 small">
                     @foreach($lineSeries as $ls)
-                        <span><span class="anl-legend-dot" style="background:{{ $ls['color'] }}"></span>{{ $ls['name'] }}</span>
+                        <span class="text-nowrap"><span class="anl-legend-dot" style="background:{{ $ls['color'] }}"></span>{{ $ls['name'] }}</span>
                     @endforeach
-                    <button type="button" class="btn btn-xs btn-outline-secondary" id="anl-quick-ann-toggle">
+                    <button type="button" class="btn btn-xs btn-outline-secondary text-nowrap" id="anl-quick-ann-toggle">
                         <i class="icon-flag me-1"></i>{{ trans('lavero-admin-analytics::analytics.add_annotation') }}
                     </button>
                 </div>
             </div>
             <div class="card-body">
-                <div id="anl-quick-ann-box" class="d-none border rounded p-2 mb-3" style="background:var(--code-bg,#f8fafc);">
+                <div id="anl-quick-ann-box" class="d-none border rounded p-3 mb-3" style="background:var(--code-bg,#f8fafc);">
                     <form id="anl-quick-ann-form" class="row g-2 align-items-end">
                         <div class="col-6 col-md-3">
                             <label class="form-label small mb-1">{{ trans('lavero-admin-analytics::analytics.annotation_date') }}</label>
@@ -252,7 +252,7 @@
                 <a href="{{ route('analytics.compare') }}" class="btn btn-xs btn-outline-secondary">{{ trans('lavero-admin-analytics::analytics.menu_compare') }} &rarr;</a>
             </div>
             <div class="card-body">
-                <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-3 pb-3 border-bottom">
                     <div class="anl-health-ring">
                         <svg width="96" height="96" viewBox="0 0 96 96">
                             <circle cx="48" cy="48" r="40" fill="none" stroke="var(--border-color, #e2e8f0)" stroke-width="9"/>

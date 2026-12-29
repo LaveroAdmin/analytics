@@ -22,12 +22,12 @@
 @endphp
 
 <div class="mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-    <div>
-        <a href="{{ route('analytics.content', ['preset' => $detail['period']['days']]) }}" class="btn btn-sm btn-outline-secondary me-2">
+    <div class="d-flex flex-wrap align-items-center gap-2 min-w-0">
+        <a href="{{ route('analytics.content', ['preset' => $detail['period']['days']]) }}" class="btn btn-sm btn-outline-secondary text-nowrap">
             &larr; {{ trans('lavero-admin-analytics::analytics.back_to_content') }}
         </a>
-        <strong class="me-2">{{ $detail['title'] ?: $detail['path'] }}</strong>
-        <code>{{ $detail['path'] }}</code>
+        <strong class="text-break">{{ $detail['title'] ?: $detail['path'] }}</strong>
+        <code class="text-break">{{ $detail['path'] }}</code>
     </div>
     @if($detail['discrepancy'] > 0)
         <span class="badge {{ $detail['discrepancy'] >= 25 ? 'bg-warning text-dark' : 'bg-light text-muted border' }}">
@@ -69,11 +69,11 @@
 
 <div class="card anl-card">
     <div class="card-header">
-        <h5 class="card-title"><i class="icon-chart-line me-2 text-primary"></i>{{ trans('lavero-admin-analytics::analytics.page_daily_chart') }}</h5>
-        <div class="d-flex gap-3 small">
-            <span><span class="anl-legend-dot anl-dot-comb"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</span>
-            <span><span class="anl-legend-dot anl-dot-ym"></span>YM</span>
-            <span><span class="anl-legend-dot anl-dot-ga"></span>GA4</span>
+        <h5 class="card-title"><i class="icon-chart-line text-primary"></i>{{ trans('lavero-admin-analytics::analytics.page_daily_chart') }}</h5>
+        <div class="d-flex flex-wrap gap-2 gap-md-3 small">
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-comb"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</span>
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-ym"></span>YM</span>
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-ga"></span>GA4</span>
         </div>
     </div>
     <div class="card-body">

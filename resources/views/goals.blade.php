@@ -30,7 +30,7 @@
 
 <div class="card anl-card mb-3">
     <div class="card-header">
-        <h5 class="card-title"><i class="icon-bullseye me-2 text-primary"></i>{{ trans('lavero-admin-analytics::analytics.goals_performance') }}</h5>
+        <h5 class="card-title"><i class="icon-bullseye text-primary"></i>{{ trans('lavero-admin-analytics::analytics.goals_performance') }}</h5>
     </div>
     <div class="card-body p-0">
         <div class="table-responsive">

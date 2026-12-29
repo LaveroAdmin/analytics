@@ -56,16 +56,39 @@ class GoogleAnalyticsClient
     }
 
     /**
+     * Extract a numeric GA4 Property ID, stripping an optional `properties/` prefix.
+     *
+     * @param string $raw Raw property ID or resource path.
+     *
+     * @return string
+     */
+    public static function extractPropertyId(string $raw): string
+    {
+        $clean = trim($raw);
+        if ($clean === '') {
+            return '';
+        }
+
+        $clean = preg_replace('/^properties\//i', '', $clean) ?? $clean;
+        if (preg_match('/^\d+$/', $clean) === 1) {
+            return $clean;
+        }
+
+        if (preg_match('/properties\/(\d+)/i', $clean, $m) === 1) {
+            return $m[1];
+        }
+
+        return '';
+    }
+
+    /**
      * Retrieve the validated numeric GA4 Property ID.
      *
      * @return string
      */
     public function propertyId(): string
     {
-        $raw = trim(AnalyticsSetting::getValue('google_property_id', ''));
-        $raw = preg_replace('/^properties\//i', '', $raw) ?? $raw;
-
-        return preg_match('/^\d+$/', $raw) === 1 ? $raw : '';
+        return static::extractPropertyId(AnalyticsSetting::getValue('google_property_id', ''));
     }
 
     /**
@@ -81,27 +104,70 @@ class GoogleAnalyticsClient
     }
 
     /**
-     * Test connectivity and authentication against the configured GA4 property.
+     * Test connectivity and authentication against the configured or overridden GA4 property credentials.
+     *
+     * @param string|null          $propertyIdOverride  Optional unsaved GA4 Property ID.
+     * @param string|null          $authModeOverride    Optional unsaved auth mode (`service_account` or `oauth_refresh`).
+     * @param array<string, mixed> $credentialOverrides Optional unsaved credential overrides (`service_account_json`, `client_id`, `client_secret`, `refresh_token`).
      *
      * @return array<string, mixed>
      */
-    public function testConnection(): array
-    {
-        if (!$this->isConfigured()) {
-            return [
-                'ok'         => false,
-                'latency_ms' => 0,
-                'error'      => 'GA4 Property ID and valid Service Account JSON (or OAuth2 refresh credentials) are required.',
+    public function testConnection(
+        ?string $propertyIdOverride = null,
+        ?string $authModeOverride = null,
+        array $credentialOverrides = []
+    ): array {
+        $propertyId = ($propertyIdOverride !== null && trim($propertyIdOverride) !== '')
+            ? static::extractPropertyId($propertyIdOverride)
+            : $this->propertyId();
+
+        $authMode = ($authModeOverride !== null && in_array($authModeOverride, ['service_account', 'oauth_refresh'], true))
+            ? $authModeOverride
+            : $this->authMode();
+
+        $serviceAccount = null;
+        $oauth = [];
+
+        if ($authMode === 'oauth_refresh') {
+            $clientId = trim((string) ($credentialOverrides['client_id'] ?? ''));
+            $clientSecret = trim((string) ($credentialOverrides['client_secret'] ?? ''));
+            $refreshToken = trim((string) ($credentialOverrides['refresh_token'] ?? ''));
+
+            $oauth = [
+                'client_id'     => $clientId !== '' ? $clientId : AnalyticsSetting::getValue('google_client_id', ''),
+                'client_secret' => $clientSecret !== '' ? $clientSecret : AnalyticsSetting::getSecret('google_client_secret'),
+                'refresh_token' => $refreshToken !== '' ? $refreshToken : AnalyticsSetting::getSecret('google_refresh_token'),
             ];
+
+            if ($propertyId === '' || $oauth['client_id'] === '' || $oauth['client_secret'] === '' || $oauth['refresh_token'] === '') {
+                return [
+                    'ok'         => false,
+                    'latency_ms' => 0,
+                    'error'      => 'GA4 Property ID and OAuth2 Client ID, Client Secret, and Refresh Token are required.',
+                ];
+            }
+        } else {
+            $rawJson = trim((string) ($credentialOverrides['service_account_json'] ?? ''));
+            $serviceAccount = $rawJson !== ''
+                ? $this->parseServiceAccountString($rawJson)
+                : $this->parseServiceAccount();
+
+            if ($propertyId === '' || $serviceAccount === null) {
+                return [
+                    'ok'         => false,
+                    'latency_ms' => 0,
+                    'error'      => 'GA4 Property ID and valid Service Account JSON are required.',
+                ];
+            }
         }
 
         $start = microtime(true);
 
         try {
-            $token = $this->getAccessToken(true);
+            $token = $this->acquireAccessTokenForConfig($authMode, $serviceAccount, $oauth, false, '');
             $response = Http::timeout(15)
                 ->withToken($token)
-                ->post(self::API_BASE . '/properties/' . $this->propertyId() . ':runReport', [
+                ->post(self::API_BASE . '/properties/' . $propertyId . ':runReport', [
                     'dateRanges' => [['startDate' => 'yesterday', 'endDate' => 'today']],
                     'metrics'    => [['name' => 'sessions']],
                     'limit'      => 1,
@@ -561,29 +627,61 @@ class GoogleAnalyticsClient
      */
     public function getAccessToken(bool $forceRefresh = false): string
     {
-        $cacheKey = self::TOKEN_CACHE_PREFIX . md5($this->propertyId() . '|' . $this->authMode());
-        if (!$forceRefresh) {
+        $authMode = $this->authMode();
+        $cacheKey = self::TOKEN_CACHE_PREFIX . md5($this->propertyId() . '|' . $authMode);
+
+        if ($authMode === 'oauth_refresh') {
+            return $this->acquireAccessTokenForConfig($authMode, null, [
+                'client_id'     => AnalyticsSetting::getValue('google_client_id', ''),
+                'client_secret' => AnalyticsSetting::getSecret('google_client_secret'),
+                'refresh_token' => AnalyticsSetting::getSecret('google_refresh_token'),
+            ], !$forceRefresh, $cacheKey);
+        }
+
+        return $this->acquireAccessTokenForConfig($authMode, $this->parseServiceAccount(), [], !$forceRefresh, $cacheKey);
+    }
+
+    /**
+     * Exchange Service Account JWT or OAuth2 refresh credentials for a bearer access token.
+     *
+     * @param string                    $authMode       Authentication mode (`service_account` or `oauth_refresh`).
+     * @param array<string, string>|null $serviceAccount Parsed service account payload.
+     * @param array<string, string>     $oauth          OAuth2 refresh credentials map.
+     * @param bool                      $useCache       Whether to read and write token cache.
+     * @param string                    $cacheKey       Cache key when caching is enabled.
+     *
+     * @return string
+     *
+     * @throws \RuntimeException When credentials are invalid or token exchange fails.
+     */
+    protected function acquireAccessTokenForConfig(
+        string $authMode,
+        ?array $serviceAccount,
+        array $oauth,
+        bool $useCache,
+        string $cacheKey
+    ): string {
+        if ($useCache && $cacheKey !== '') {
             $cached = Cache::get($cacheKey);
             if (is_string($cached) && $cached !== '') {
                 return $cached;
             }
         }
 
-        if ($this->authMode() === 'oauth_refresh') {
+        if ($authMode === 'oauth_refresh') {
             $response = Http::asForm()->timeout(15)->post('https://oauth2.googleapis.com/token', [
-                'client_id'     => AnalyticsSetting::getValue('google_client_id', ''),
-                'client_secret' => AnalyticsSetting::getSecret('google_client_secret'),
-                'refresh_token' => AnalyticsSetting::getSecret('google_refresh_token'),
+                'client_id'     => (string) ($oauth['client_id'] ?? ''),
+                'client_secret' => (string) ($oauth['client_secret'] ?? ''),
+                'refresh_token' => (string) ($oauth['refresh_token'] ?? ''),
                 'grant_type'    => 'refresh_token',
             ]);
         } else {
-            $account = $this->parseServiceAccount();
-            if ($account === null) {
+            if ($serviceAccount === null) {
                 throw new \RuntimeException('Invalid Google Service Account JSON.');
             }
 
-            $tokenUri = (string) ($account['token_uri'] ?? 'https://oauth2.googleapis.com/token');
-            $jwt = $this->buildSignedJwt($account['client_email'], $account['private_key'], $tokenUri);
+            $tokenUri = (string) ($serviceAccount['token_uri'] ?? 'https://oauth2.googleapis.com/token');
+            $jwt = $this->buildSignedJwt($serviceAccount['client_email'], $serviceAccount['private_key'], $tokenUri);
 
             $response = Http::asForm()->timeout(15)->post($tokenUri, [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -602,8 +700,10 @@ class GoogleAnalyticsClient
             throw new \RuntimeException('Google OAuth2 response did not contain an access token.');
         }
 
-        $ttl = max(60, ((int) ($response->json('expires_in') ?? 3600)) - 120);
-        Cache::put($cacheKey, $token, $ttl);
+        if ($useCache && $cacheKey !== '') {
+            $ttl = max(60, ((int) ($response->json('expires_in') ?? 3600)) - 120);
+            Cache::put($cacheKey, $token, $ttl);
+        }
 
         return $token;
     }
@@ -649,8 +749,19 @@ class GoogleAnalyticsClient
      */
     protected function parseServiceAccount(): ?array
     {
-        $raw = AnalyticsSetting::getSecret('google_service_account_json');
-        if ($raw === '') {
+        return $this->parseServiceAccountString(AnalyticsSetting::getSecret('google_service_account_json'));
+    }
+
+    /**
+     * Decode and validate a raw Google Service Account JSON string.
+     *
+     * @param string $raw Raw JSON string.
+     *
+     * @return array<string, string>|null
+     */
+    protected function parseServiceAccountString(string $raw): ?array
+    {
+        if (trim($raw) === '') {
             return null;
         }
 

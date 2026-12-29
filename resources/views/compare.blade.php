@@ -54,9 +54,9 @@
 <div class="row g-3 mb-3">
     <div class="col-12 col-md-4">
         <div class="card anl-kpi-card h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.coverage_both') }}</div>
+            <div class="card-body d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.coverage_both') }}</div>
                     <div class="fs-3 fw-bold text-success">{{ number_format((int) $data['coverage']['both']) }}</div>
                 </div>
                 <span class="anl-kpi-icon bg-success bg-opacity-10 text-success"><i class="icon-check-double"></i></span>
@@ -65,9 +65,9 @@
     </div>
     <div class="col-12 col-md-4">
         <div class="card anl-kpi-card h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.coverage_only_ym') }}</div>
+            <div class="card-body d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.coverage_only_ym') }}</div>
                     <div class="fs-3 fw-bold" style="color:#FC3F1D;">{{ number_format((int) $data['coverage']['only_yandex']) }}</div>
                 </div>
                 <span class="anl-kpi-icon" style="background:rgba(252,63,29,0.12);color:#FC3F1D;"><i class="icon-exclamation-circle"></i></span>
@@ -76,9 +76,9 @@
     </div>
     <div class="col-12 col-md-4">
         <div class="card anl-kpi-card h-100">
-            <div class="card-body d-flex align-items-center justify-content-between">
-                <div>
-                    <div class="text-muted small">{{ trans('lavero-admin-analytics::analytics.coverage_only_ga') }}</div>
+            <div class="card-body d-flex align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-muted small mb-1">{{ trans('lavero-admin-analytics::analytics.coverage_only_ga') }}</div>
                     <div class="fs-3 fw-bold" style="color:#4285F4;">{{ number_format((int) $data['coverage']['only_google']) }}</div>
                 </div>
                 <span class="anl-kpi-icon" style="background:rgba(66,133,244,0.12);color:#4285F4;"><i class="icon-exclamation-circle"></i></span>
@@ -89,11 +89,11 @@
 
 <div class="card anl-card mb-3">
     <div class="card-header">
-        <h5 class="card-title"><i class="icon-balance-scale me-2 text-primary"></i>{{ trans('lavero-admin-analytics::analytics.compare_chart_title') }}</h5>
-        <div class="d-flex flex-wrap gap-3 small">
-            <span><span class="anl-legend-dot anl-dot-ym"></span>Yandex Metrika</span>
-            <span><span class="anl-legend-dot anl-dot-ga"></span>Google Analytics 4</span>
-            <span><span class="anl-legend-dot anl-dot-comb"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</span>
+        <h5 class="card-title"><i class="icon-balance-scale text-primary"></i>{{ trans('lavero-admin-analytics::analytics.compare_chart_title') }}</h5>
+        <div class="d-flex flex-wrap gap-2 gap-md-3 small">
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-ym"></span>Yandex Metrika</span>
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-ga"></span>Google Analytics 4</span>
+            <span class="text-nowrap"><span class="anl-legend-dot anl-dot-comb"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</span>
         </div>
     </div>
     <div class="card-body">

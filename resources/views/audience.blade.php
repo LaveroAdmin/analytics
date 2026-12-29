@@ -47,7 +47,7 @@
     };
 @endphp
 
-<ul class="nav nav-pills mb-3 gap-1">
+<ul class="nav nav-pills mb-3 anl-pills-scroll">
     <li class="nav-item">
         <a class="nav-link {{ $tab === 'sources' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['tab' => 'sources'])) }}">
             <i class="icon-compass me-1"></i>{{ trans('lavero-admin-analytics::analytics.tab_sources') }}

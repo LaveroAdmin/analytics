@@ -56,31 +56,31 @@
 @endif
 
 <div class="card anl-card">
-    <div class="card-header">
-        <ul class="nav nav-pills card-header-pills gap-1">
+    <div class="card-header flex-column flex-xl-row align-items-stretch align-items-xl-center">
+        <ul class="nav nav-pills card-header-pills anl-pills-scroll">
             <li class="nav-item">
-                <a class="nav-link btn-sm {{ $view === 'ranked' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'ranked'])) }}">
+                <a class="nav-link {{ $view === 'ranked' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'ranked'])) }}">
                     {{ trans('lavero-admin-analytics::analytics.tab_ranked') }}
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link btn-sm {{ $view === 'attention' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'attention'])) }}">
+                <a class="nav-link {{ $view === 'attention' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'attention'])) }}">
                     {{ trans('lavero-admin-analytics::analytics.tab_attention') }} ({{ $sum['attention'] }})
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link btn-sm {{ $view === 'zero_traffic' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'zero_traffic'])) }}">
+                <a class="nav-link {{ $view === 'zero_traffic' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'zero_traffic'])) }}">
                     {{ trans('lavero-admin-analytics::analytics.tab_zero_traffic') }} ({{ $sum['zero'] }})
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link btn-sm {{ $view === 'unmatched' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'unmatched'])) }}">
+                <a class="nav-link {{ $view === 'unmatched' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['view' => 'unmatched'])) }}">
                     {{ trans('lavero-admin-analytics::analytics.tab_unmatched') }} ({{ $sum['unmatched'] }})
                 </a>
             </li>
         </ul>
 
-        <form method="GET" action="{{ url()->current() }}" class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ url()->current() }}" class="d-flex flex-wrap align-items-center gap-2 anl-content-filters">
             @foreach(request()->except(['source', 'q']) as $k => $v)
                 @if(is_scalar($v))
                     <input type="hidden" name="{{ $k }}" value="{{ $v }}">
@@ -94,8 +94,10 @@
                     @endforeach
                 </select>
             @endif
-            <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm" style="width:180px;" placeholder="{{ trans('lavero-admin-analytics::analytics.search_placeholder') }}">
-            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="icon-search"></i></button>
+            <div class="input-group input-group-sm" style="width:auto;min-width:170px;flex:1 1 170px;">
+                <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="{{ trans('lavero-admin-analytics::analytics.search_placeholder') }}">
+                <button type="submit" class="btn btn-outline-secondary"><i class="icon-search"></i></button>
+            </div>
             <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" id="anl-rematch-btn">
                 <i class="icon-sync me-1"></i>{{ trans('lavero-admin-analytics::analytics.rematch_btn') }}
             </button>
@@ -175,14 +177,16 @@
                             </td>
                         @endif
                         <td class="text-end text-nowrap">
-                            <a href="{{ route('analytics.content.page', ['path' => $row['path'], 'preset' => $report['period']['days']]) }}" class="btn btn-xs btn-outline-primary" title="{{ trans('lavero-admin-analytics::analytics.open_page_report') }}">
-                                <i class="icon-chart-line"></i>
-                            </a>
-                            @if($row['edit_url'])
-                                <a href="{{ $row['edit_url'] }}" class="btn btn-xs btn-outline-secondary" title="{{ trans('lavero-admin-analytics::analytics.edit_content') }}">
-                                    <i class="icon-edit"></i>
+                            <div class="anl-action-group">
+                                <a href="{{ route('analytics.content.page', ['path' => $row['path'], 'preset' => $report['period']['days']]) }}" class="btn btn-xs btn-outline-primary" title="{{ trans('lavero-admin-analytics::analytics.open_page_report') }}">
+                                    <i class="icon-chart-line"></i>
                                 </a>
-                            @endif
+                                @if($row['edit_url'])
+                                    <a href="{{ $row['edit_url'] }}" class="btn btn-xs btn-outline-secondary" title="{{ trans('lavero-admin-analytics::analytics.edit_content') }}">
+                                        <i class="icon-edit"></i>
+                                    </a>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @empty

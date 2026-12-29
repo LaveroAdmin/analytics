@@ -53,13 +53,57 @@ class YandexMetrikaClient
     }
 
     /**
-     * Test connectivity and token validity against the configured counter.
+     * Extract a numeric Yandex Metrika counter ID from raw digits, a Metrika URL, or embed snippet.
+     *
+     * @param string $raw Raw counter ID, URL, or JS snippet.
+     *
+     * @return string
+     */
+    public static function extractCounterId(string $raw): string
+    {
+        $clean = trim($raw);
+        if ($clean === '') {
+            return '';
+        }
+
+        if (preg_match('/^\d+$/', $clean) === 1) {
+            return $clean;
+        }
+
+        if (preg_match('/ym\(\s*(\d{5,12})\s*,/i', $clean, $m) === 1) {
+            return $m[1];
+        }
+
+        if (preg_match('/mc\.yandex\.ru\/watch\/(\d{5,12})/i', $clean, $m) === 1) {
+            return $m[1];
+        }
+
+        if (preg_match('/[?&]id=(\d{5,12})\b/i', $clean, $m) === 1) {
+            return $m[1];
+        }
+
+        return '';
+    }
+
+    /**
+     * Test connectivity and token validity against the configured or overridden counter credentials.
+     *
+     * @param string|null $counterIdOverride Optional unsaved counter ID or snippet.
+     * @param string|null $tokenOverride     Optional unsaved OAuth token.
      *
      * @return array<string, mixed>
      */
-    public function testConnection(): array
+    public function testConnection(?string $counterIdOverride = null, ?string $tokenOverride = null): array
     {
-        if (!$this->isConfigured()) {
+        $counterId = ($counterIdOverride !== null && trim($counterIdOverride) !== '')
+            ? static::extractCounterId($counterIdOverride)
+            : $this->counterId();
+
+        $token = ($tokenOverride !== null && trim($tokenOverride) !== '')
+            ? trim($tokenOverride)
+            : $this->oauthToken();
+
+        if ($counterId === '' || $token === '') {
             return [
                 'ok'         => false,
                 'name'       => null,
@@ -74,10 +118,10 @@ class YandexMetrikaClient
         try {
             $response = Http::timeout(15)
                 ->withHeaders([
-                    'Authorization' => 'OAuth ' . $this->oauthToken(),
+                    'Authorization' => 'OAuth ' . $token,
                     'Accept'        => 'application/json',
                 ])
-                ->get(self::API_BASE . '/management/v1/counter/' . $this->counterId());
+                ->get(self::API_BASE . '/management/v1/counter/' . $counterId);
 
             $latency = (int) round((microtime(true) - $start) * 1000);
 

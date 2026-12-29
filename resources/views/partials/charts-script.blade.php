@@ -64,7 +64,7 @@
             }));
             svg.appendChild(el('text', {
                 x: pad.left - 8, y: gy + 4, 'text-anchor': 'end',
-                fill: 'var(--text-muted, #64748b)', 'font-size': 11
+                fill: 'var(--text-muted, #64748b)', 'font-size': 12
             }, fmtNum(tickVal)));
         }
 
@@ -77,13 +77,14 @@
             return pad.top + plotH - (Math.max(0, Number(v || 0)) / maxVal) * plotH;
         }
 
-        // X-axis labels (max 8 ticks)
-        var xStride = Math.max(1, Math.ceil(count / 8));
+        // X-axis labels (fewer ticks on narrow/mobile containers)
+        var maxTicks = (container.clientWidth && container.clientWidth < 480) ? 4 : 8;
+        var xStride = Math.max(1, Math.ceil(count / maxTicks));
         for (var xi = 0; xi < count; xi += xStride) {
             var lbl = String(labels[xi]).slice(5); // MM-DD
             svg.appendChild(el('text', {
                 x: xAt(xi), y: H - 10, 'text-anchor': 'middle',
-                fill: 'var(--text-muted, #64748b)', 'font-size': 11
+                fill: 'var(--text-muted, #64748b)', 'font-size': 12
             }, lbl));
         }
 
@@ -184,11 +185,22 @@
             tooltip.style.top = '12px';
         }
 
-        svg.addEventListener('mousemove', function (e) { showAt(e.clientX); });
-        svg.addEventListener('mouseleave', function () {
+        function hideTooltip() {
             cross.setAttribute('opacity', 0);
             tooltip.style.display = 'none';
-        });
+        }
+
+        svg.addEventListener('mousemove', function (e) { showAt(e.clientX); });
+        svg.addEventListener('mouseleave', hideTooltip);
+        svg.addEventListener('touchstart', function (e) {
+            if (e.touches && e.touches[0]) showAt(e.touches[0].clientX);
+        }, { passive: true });
+        svg.addEventListener('touchmove', function (e) {
+            if (e.touches && e.touches[0]) showAt(e.touches[0].clientX);
+        }, { passive: true });
+        svg.addEventListener('touchend', function () {
+            setTimeout(hideTooltip, 1800);
+        }, { passive: true });
     }
 
     function renderBarChart(container) {
@@ -363,6 +375,26 @@
             var url = btn.getAttribute('data-sync-url');
             var from = btn.getAttribute('data-from') || '';
             var to = btn.getAttribute('data-to') || '';
+            var providerSel = btn.getAttribute('data-provider-target');
+            var daysSel = btn.getAttribute('data-days-target');
+            var provider = btn.getAttribute('data-provider') || 'all';
+            if (providerSel) {
+                var pEl = document.querySelector(providerSel);
+                if (pEl && pEl.value) provider = pEl.value;
+            }
+            if (daysSel) {
+                var dEl = document.querySelector(daysSel);
+                if (dEl && dEl.value) {
+                    var days = parseInt(dEl.value, 10);
+                    if (days > 0) {
+                        var end = new Date();
+                        var start = new Date();
+                        start.setDate(end.getDate() - (days - 1));
+                        to = end.toISOString().slice(0, 10);
+                        from = start.toISOString().slice(0, 10);
+                    }
+                }
+            }
             var csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             var span = btn.querySelector('span');
             var origText = span ? span.textContent : '';
@@ -377,7 +409,7 @@
                     'X-CSRF-TOKEN': csrf,
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({ provider: 'all', from: from, to: to })
+                body: JSON.stringify({ provider: provider, from: from, to: to })
             })
             .then(function (r) { return r.json(); })
             .then(function (data) {
