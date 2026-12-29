@@ -117,28 +117,30 @@ class AnalyticsManager
     /**
      * Return human-readable labels for active frontend tracking services (used by Cookie Consent integration).
      *
+     * @param bool $includeIds Include counter/measurement IDs (use only in admin UI, never in public banner).
+     *
      * @return array<int, string>
      */
-    public function activeServiceLabels(): array
+    public function activeServiceLabels(bool $includeIds = false): array
     {
         $labels = [];
 
         if (AnalyticsSetting::getBool('yandex_enabled', false)) {
             $ymId = $this->validYandexId(AnalyticsSetting::getValue('yandex_counter_id', ''));
             if ($ymId !== '') {
-                $labels[] = 'Yandex Metrika (' . $ymId . ')';
+                $labels[] = $includeIds ? 'Yandex Metrika (' . $ymId . ')' : 'Yandex Metrika';
             }
         }
 
         if (AnalyticsSetting::getBool('google_enabled', false)) {
             $gaId = $this->validGaId(AnalyticsSetting::getValue('google_measurement_id', ''));
             if ($gaId !== '') {
-                $labels[] = 'Google Analytics 4 (' . $gaId . ')';
+                $labels[] = $includeIds ? 'Google Analytics 4 (' . $gaId . ')' : 'Google Analytics 4';
             }
 
             $gtmId = $this->validGtmId(AnalyticsSetting::getValue('google_gtm_id', ''));
             if ($gtmId !== '') {
-                $labels[] = 'Google Tag Manager (' . $gtmId . ')';
+                $labels[] = $includeIds ? 'Google Tag Manager (' . $gtmId . ')' : 'Google Tag Manager';
             }
         }
 
