@@ -999,4 +999,15 @@
             height: 82px;
         }
     }
+
+    .anl-url-cell a.fw-semibold {
+        color: var(--la-text-strong, #0f172a);
+        transition: color 0.14s ease;
+    }
+    .anl-url-cell a.fw-semibold:hover {
+        color: var(--la-primary-active, #65a30d);
+    }
+    [data-bs-theme="dark"] .anl-url-cell a.fw-semibold:hover {
+        color: var(--la-primary, #bef264);
+    }
 </style>
