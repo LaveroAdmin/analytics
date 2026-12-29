@@ -267,7 +267,10 @@ class SettingsController extends Controller
         }
 
         $clearSecrets = array_filter((array) $request->input('clear_secrets', []), 'is_string');
+        $googleClient = app(GoogleAnalyticsClient::class);
+        $googleClient->clearCache();
         AnalyticsSetting::setMany($values, $clearSecrets);
+        $googleClient->clearCache();
 
         if ($request->input('after_save') === 'sync') {
             $log = $syncService->sync('all', null, null, 'manual');

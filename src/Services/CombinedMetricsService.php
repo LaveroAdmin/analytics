@@ -65,7 +65,9 @@ class CombinedMetricsService
             $activePreset = (string) $days;
         } else {
             $days = max(1, (int) $start->diffInDays($end) + 1);
-            $activePreset = 'custom';
+            $activePreset = ($end->isSameDay(Carbon::today()) && in_array($days, [7, 14, 30, 90, 365], true))
+                ? (string) $days
+                : 'custom';
         }
 
         $prevEnd = $start->copy()->subDay();

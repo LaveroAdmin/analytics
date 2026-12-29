@@ -108,8 +108,16 @@ class AnalyticsSyncService
             try {
                 $providerRows = $this->syncProvider($target, $client, $from, $to, $pageLimit, $dimensionLimit);
                 $totalRows += $providerRows['total'];
-                $details[$target] = array_merge(['status' => 'success'], $providerRows);
+                $warnings = (array) ($providerRows['warnings'] ?? []);
+                $details[$target] = array_merge(['status' => empty($warnings) ? 'success' : 'partial'], $providerRows);
                 $anySuccess = true;
+                if (!empty($warnings)) {
+                    $parts = [];
+                    foreach ($warnings as $step => $warnMsg) {
+                        $parts[] = "{$step}: {$warnMsg}";
+                    }
+                    $errors[] = strtoupper($target) . ' (' . implode('; ', $parts) . ')';
+                }
             } catch (\Throwable $e) {
                 $msg = AnalyticsSyncLog::redactSecrets($e->getMessage());
                 $details[$target] = ['status' => 'error', 'error' => $msg];
@@ -161,7 +169,9 @@ class AnalyticsSyncService
      * @param int                                       $pageLimit      Max page rows.
      * @param int                                       $dimensionLimit Max dimension rows.
      *
-     * @return array<string, int>
+     * @return array<string, mixed>
+     *
+     * @throws \RuntimeException When every sub-report fails for the provider.
      */
     protected function syncProvider(
         string $provider,
@@ -172,105 +182,127 @@ class AnalyticsSyncService
         int $dimensionLimit
     ): array {
         $now = now()->toDateTimeString();
+        $dailyRows = [];
+        $pageRows = [];
+        $dimCount = 0;
+        $succeededSteps = 0;
+        $warnings = [];
 
         // 1. Daily metrics
-        $daily = $client->fetchDailyMetrics($dateFrom, $dateTo);
-        $dailyRows = [];
-        foreach ($daily as $row) {
-            $dailyRows[] = [
-                'date'         => $row['date'],
-                'provider'     => $provider,
-                'visits'       => (int) $row['visits'],
-                'users'        => (int) $row['users'],
-                'new_users'    => (int) $row['new_users'],
-                'pageviews'    => (int) $row['pageviews'],
-                'bounce_rate'  => (float) $row['bounce_rate'],
-                'avg_duration' => (float) $row['avg_duration'],
-                'page_depth'   => (float) $row['page_depth'],
-                'conversions'  => (int) $row['conversions'],
-                'revenue'      => (float) $row['revenue'],
-                'extra'        => null,
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
+        try {
+            $daily = $client->fetchDailyMetrics($dateFrom, $dateTo);
+            foreach ($daily as $row) {
+                $dailyRows[] = [
+                    'date'         => $row['date'],
+                    'provider'     => $provider,
+                    'visits'       => (int) $row['visits'],
+                    'users'        => (int) $row['users'],
+                    'new_users'    => (int) $row['new_users'],
+                    'pageviews'    => (int) $row['pageviews'],
+                    'bounce_rate'  => (float) $row['bounce_rate'],
+                    'avg_duration' => (float) $row['avg_duration'],
+                    'page_depth'   => (float) $row['page_depth'],
+                    'conversions'  => (int) $row['conversions'],
+                    'revenue'      => (float) $row['revenue'],
+                    'extra'        => null,
+                    'created_at'   => $now,
+                    'updated_at'   => $now,
+                ];
+            }
 
-        foreach (array_chunk($dailyRows, 250) as $chunk) {
-            AnalyticsDailyMetric::upsert(
-                $chunk,
-                ['date', 'provider'],
-                ['visits', 'users', 'new_users', 'pageviews', 'bounce_rate', 'avg_duration', 'page_depth', 'conversions', 'revenue', 'updated_at']
-            );
+            foreach (array_chunk($dailyRows, 250) as $chunk) {
+                AnalyticsDailyMetric::upsert(
+                    $chunk,
+                    ['date', 'provider'],
+                    ['visits', 'users', 'new_users', 'pageviews', 'bounce_rate', 'avg_duration', 'page_depth', 'conversions', 'revenue', 'updated_at']
+                );
+            }
+            $succeededSteps++;
+        } catch (\Throwable $e) {
+            $warnings['daily'] = AnalyticsSyncLog::redactSecrets($e->getMessage());
         }
 
         // 2. Page metrics
-        $pages = $client->fetchPageMetrics($dateFrom, $dateTo, $pageLimit);
-        $pageRows = [];
-        foreach ($pages as $row) {
-            $pageRows[] = [
-                'date'         => $row['date'],
-                'provider'     => $provider,
-                'path_hash'    => $row['path_hash'],
-                'path'         => $row['path'],
-                'page_title'   => $row['page_title'],
-                'pageviews'    => (int) $row['pageviews'],
-                'visits'       => (int) $row['visits'],
-                'users'        => (int) $row['users'],
-                'entrances'    => (int) $row['entrances'],
-                'bounce_rate'  => (float) $row['bounce_rate'],
-                'avg_duration' => (float) $row['avg_duration'],
-                'conversions'  => (int) $row['conversions'],
-                'created_at'   => $now,
-                'updated_at'   => $now,
-            ];
-        }
+        try {
+            $pages = $client->fetchPageMetrics($dateFrom, $dateTo, $pageLimit);
+            foreach ($pages as $row) {
+                $pageRows[] = [
+                    'date'         => $row['date'],
+                    'provider'     => $provider,
+                    'path_hash'    => $row['path_hash'],
+                    'path'         => $row['path'],
+                    'page_title'   => $row['page_title'],
+                    'pageviews'    => (int) $row['pageviews'],
+                    'visits'       => (int) $row['visits'],
+                    'users'        => (int) $row['users'],
+                    'entrances'    => (int) $row['entrances'],
+                    'bounce_rate'  => (float) $row['bounce_rate'],
+                    'avg_duration' => (float) $row['avg_duration'],
+                    'conversions'  => (int) $row['conversions'],
+                    'created_at'   => $now,
+                    'updated_at'   => $now,
+                ];
+            }
 
-        foreach (array_chunk($pageRows, 250) as $chunk) {
-            AnalyticsPageMetric::upsert(
-                $chunk,
-                ['date', 'provider', 'path_hash'],
-                ['path', 'page_title', 'pageviews', 'visits', 'users', 'entrances', 'bounce_rate', 'avg_duration', 'conversions', 'updated_at']
-            );
+            foreach (array_chunk($pageRows, 250) as $chunk) {
+                AnalyticsPageMetric::upsert(
+                    $chunk,
+                    ['date', 'provider', 'path_hash'],
+                    ['path', 'page_title', 'pageviews', 'visits', 'users', 'entrances', 'bounce_rate', 'avg_duration', 'conversions', 'updated_at']
+                );
+            }
+            $succeededSteps++;
+        } catch (\Throwable $e) {
+            $warnings['pages'] = AnalyticsSyncLog::redactSecrets($e->getMessage());
         }
 
         // 3. Dimension metrics
-        $dimCount = 0;
         foreach (AnalyticsDimensionMetric::ALL_TYPES as $type) {
             if ($provider === 'google' && $type === AnalyticsDimensionMetric::TYPE_SEARCH_PHRASE) {
                 continue;
             }
 
-            $dims = $client->fetchDimensionMetrics($dateFrom, $dateTo, $type, $dimensionLimit);
-            $dimRows = [];
-            foreach ($dims as $row) {
-                $dimRows[] = [
-                    'date'            => $row['date'],
-                    'provider'        => $provider,
-                    'dimension_type'  => $row['dimension_type'],
-                    'dimension_hash'  => $row['dimension_hash'],
-                    'dimension_key'   => $row['dimension_key'],
-                    'dimension_label' => $row['dimension_label'],
-                    'visits'          => (int) $row['visits'],
-                    'users'           => (int) $row['users'],
-                    'pageviews'       => (int) $row['pageviews'],
-                    'bounce_rate'     => (float) $row['bounce_rate'],
-                    'avg_duration'    => (float) $row['avg_duration'],
-                    'conversions'     => (int) $row['conversions'],
-                    'revenue'         => (float) $row['revenue'],
-                    'created_at'      => $now,
-                    'updated_at'      => $now,
-                ];
-            }
+            try {
+                $dims = $client->fetchDimensionMetrics($dateFrom, $dateTo, $type, $dimensionLimit);
+                $dimRows = [];
+                foreach ($dims as $row) {
+                    $dimRows[] = [
+                        'date'            => $row['date'],
+                        'provider'        => $provider,
+                        'dimension_type'  => $row['dimension_type'],
+                        'dimension_hash'  => $row['dimension_hash'],
+                        'dimension_key'   => $row['dimension_key'],
+                        'dimension_label' => $row['dimension_label'],
+                        'visits'          => (int) $row['visits'],
+                        'users'           => (int) $row['users'],
+                        'pageviews'       => (int) $row['pageviews'],
+                        'bounce_rate'     => (float) $row['bounce_rate'],
+                        'avg_duration'    => (float) $row['avg_duration'],
+                        'conversions'     => (int) $row['conversions'],
+                        'revenue'         => (float) $row['revenue'],
+                        'created_at'      => $now,
+                        'updated_at'      => $now,
+                    ];
+                }
 
-            foreach (array_chunk($dimRows, 250) as $chunk) {
-                AnalyticsDimensionMetric::upsert(
-                    $chunk,
-                    ['date', 'provider', 'dimension_type', 'dimension_hash'],
-                    ['dimension_key', 'dimension_label', 'visits', 'users', 'pageviews', 'bounce_rate', 'avg_duration', 'conversions', 'revenue', 'updated_at']
-                );
-            }
+                foreach (array_chunk($dimRows, 250) as $chunk) {
+                    AnalyticsDimensionMetric::upsert(
+                        $chunk,
+                        ['date', 'provider', 'dimension_type', 'dimension_hash'],
+                        ['dimension_key', 'dimension_label', 'visits', 'users', 'pageviews', 'bounce_rate', 'avg_duration', 'conversions', 'revenue', 'updated_at']
+                    );
+                }
 
-            $dimCount += count($dimRows);
+                $dimCount += count($dimRows);
+                $succeededSteps++;
+            } catch (\Throwable $e) {
+                $warnings['dim:' . $type] = AnalyticsSyncLog::redactSecrets($e->getMessage());
+            }
+        }
+
+        if ($succeededSteps === 0 && !empty($warnings)) {
+            $firstError = reset($warnings);
+            throw new \RuntimeException(is_string($firstError) ? $firstError : 'All provider reports failed.');
         }
 
         return [
@@ -278,6 +310,7 @@ class AnalyticsSyncService
             'pages'      => count($pageRows),
             'dimensions' => $dimCount,
             'total'      => count($dailyRows) + count($pageRows) + $dimCount,
+            'warnings'   => $warnings,
         ];
     }
 

@@ -92,6 +92,30 @@ class GoogleAnalyticsClient
     }
 
     /**
+     * Clear cached GA4 OAuth2 access tokens and realtime snapshots.
+     *
+     * @param string|null $propertyId Optional property ID to clear (defaults to the active property).
+     *
+     * @return void
+     */
+    public function clearCache(?string $propertyId = null): void
+    {
+        $target = ($propertyId !== null && trim($propertyId) !== '')
+            ? static::extractPropertyId($propertyId)
+            : $this->propertyId();
+
+        if ($target === '') {
+            return;
+        }
+
+        foreach (['service_account', 'oauth_refresh'] as $mode) {
+            Cache::forget(self::TOKEN_CACHE_PREFIX . md5($target . '|' . $mode));
+        }
+
+        Cache::forget('lavero_analytics_ga_rt_' . $target);
+    }
+
+    /**
      * Resolve the active Google OAuth authentication mode.
      *
      * @return string
@@ -211,20 +235,22 @@ class GoogleAnalyticsClient
      */
     public function fetchDailyMetrics(string $dateFrom, string $dateTo): array
     {
+        $metricNames = [
+            'sessions',
+            'totalUsers',
+            'newUsers',
+            'screenPageViews',
+            'bounceRate',
+            'averageSessionDuration',
+            'screenPageViewsPerSession',
+            'keyEvents',
+            'totalRevenue',
+        ];
+
         $payload = $this->runReport([
             'dateRanges' => [['startDate' => $dateFrom, 'endDate' => $dateTo]],
             'dimensions' => [['name' => 'date']],
-            'metrics'    => [
-                ['name' => 'sessions'],
-                ['name' => 'totalUsers'],
-                ['name' => 'newUsers'],
-                ['name' => 'screenPageViews'],
-                ['name' => 'bounceRate'],
-                ['name' => 'averageSessionDuration'],
-                ['name' => 'screenPageViewsPerSession'],
-                ['name' => 'keyEvents'],
-                ['name' => 'totalRevenue'],
-            ],
+            'metrics'    => array_map(static fn (string $name): array => ['name' => $name], $metricNames),
             'orderBys'   => [['dimension' => ['dimensionName' => 'date']]],
             'limit'      => 1000,
         ]);
@@ -240,18 +266,18 @@ class GoogleAnalyticsClient
                 continue;
             }
 
-            $m = (array) ($row['metricValues'] ?? []);
+            $m = $this->mapRowMetrics($row, $payload, $metricNames);
             $rows[] = [
                 'date'         => $date,
-                'visits'       => (int) round((float) ($m[0]['value'] ?? 0)),
-                'users'        => (int) round((float) ($m[1]['value'] ?? 0)),
-                'new_users'    => (int) round((float) ($m[2]['value'] ?? 0)),
-                'pageviews'    => (int) round((float) ($m[3]['value'] ?? 0)),
-                'bounce_rate'  => $this->normalizeGaBounceRate((float) ($m[4]['value'] ?? 0)),
-                'avg_duration' => max(0.0, round((float) ($m[5]['value'] ?? 0), 2)),
-                'page_depth'   => max(0.0, round((float) ($m[6]['value'] ?? 0), 2)),
-                'conversions'  => (int) round((float) ($m[7]['value'] ?? 0)),
-                'revenue'      => max(0.0, round((float) ($m[8]['value'] ?? 0), 2)),
+                'visits'       => (int) round($m['sessions'] ?? 0),
+                'users'        => (int) round($m['totalUsers'] ?? 0),
+                'new_users'    => (int) round($m['newUsers'] ?? 0),
+                'pageviews'    => (int) round($m['screenPageViews'] ?? 0),
+                'bounce_rate'  => $this->normalizeGaBounceRate($m['bounceRate'] ?? 0),
+                'avg_duration' => max(0.0, round($m['averageSessionDuration'] ?? 0, 2)),
+                'page_depth'   => max(0.0, round($m['screenPageViewsPerSession'] ?? 0, 2)),
+                'conversions'  => (int) round($m['keyEvents'] ?? 0),
+                'revenue'      => max(0.0, round($m['totalRevenue'] ?? 0, 2)),
             ];
         }
 
@@ -260,6 +286,9 @@ class GoogleAnalyticsClient
 
     /**
      * Fetch daily per-URL page metrics from GA4 Data API.
+     *
+     * Uses `userEngagementDuration` instead of session-scoped `averageSessionDuration`,
+     * which GA4 Data API marks incompatible with `pagePath`.
      *
      * @param string $dateFrom Start date (`Y-m-d`).
      * @param string $dateTo   End date (`Y-m-d`).
@@ -272,6 +301,14 @@ class GoogleAnalyticsClient
     public function fetchPageMetrics(string $dateFrom, string $dateTo, int $limit = 500): array
     {
         $limit = max(50, min(5000, $limit));
+        $metricNames = [
+            'screenPageViews',
+            'sessions',
+            'totalUsers',
+            'bounceRate',
+            'userEngagementDuration',
+            'keyEvents',
+        ];
 
         $payload = $this->runReport([
             'dateRanges' => [['startDate' => $dateFrom, 'endDate' => $dateTo]],
@@ -280,14 +317,7 @@ class GoogleAnalyticsClient
                 ['name' => 'pagePath'],
                 ['name' => 'pageTitle'],
             ],
-            'metrics'    => [
-                ['name' => 'screenPageViews'],
-                ['name' => 'sessions'],
-                ['name' => 'totalUsers'],
-                ['name' => 'bounceRate'],
-                ['name' => 'averageSessionDuration'],
-                ['name' => 'keyEvents'],
-            ],
+            'metrics'    => array_map(static fn (string $name): array => ['name' => $name], $metricNames),
             'orderBys'   => [['metric' => ['metricName' => 'screenPageViews'], 'desc' => true]],
             'limit'      => $limit,
         ]);
@@ -307,14 +337,17 @@ class GoogleAnalyticsClient
             $path = AnalyticsPageMetric::normalizePath($rawPath);
             $hash = sha1($path);
             $bucket = $date . '|' . $hash;
-            $m = (array) ($row['metricValues'] ?? []);
+            $m = $this->mapRowMetrics($row, $payload, $metricNames);
 
-            $pageviews = (int) round((float) ($m[0]['value'] ?? 0));
-            $visits = (int) round((float) ($m[1]['value'] ?? 0));
-            $users = (int) round((float) ($m[2]['value'] ?? 0));
-            $bounce = $this->normalizeGaBounceRate((float) ($m[3]['value'] ?? 0));
-            $duration = max(0.0, round((float) ($m[4]['value'] ?? 0), 2));
-            $conversions = (int) round((float) ($m[5]['value'] ?? 0));
+            $pageviews = (int) round($m['screenPageViews'] ?? 0);
+            $visits = (int) round($m['sessions'] ?? 0);
+            $users = (int) round($m['totalUsers'] ?? 0);
+            $bounce = $this->normalizeGaBounceRate($m['bounceRate'] ?? 0);
+            $engagementDuration = max(0.0, $m['userEngagementDuration'] ?? 0);
+            $duration = $visits > 0
+                ? round($engagementDuration / $visits, 2)
+                : ($pageviews > 0 ? round($engagementDuration / $pageviews, 2) : 0.0);
+            $conversions = (int) round($m['keyEvents'] ?? 0);
 
             if (!isset($merged[$bucket])) {
                 $merged[$bucket] = [
@@ -393,6 +426,15 @@ class GoogleAnalyticsClient
         }
 
         $limit = max(20, min(2000, $limit));
+        $metricNames = [
+            'sessions',
+            'totalUsers',
+            'screenPageViews',
+            'bounceRate',
+            'averageSessionDuration',
+            'keyEvents',
+            'totalRevenue',
+        ];
 
         $payload = $this->runReport([
             'dateRanges' => [['startDate' => $dateFrom, 'endDate' => $dateTo]],
@@ -400,15 +442,7 @@ class GoogleAnalyticsClient
                 ['name' => 'date'],
                 ['name' => $gaDimension],
             ],
-            'metrics'    => [
-                ['name' => 'sessions'],
-                ['name' => 'totalUsers'],
-                ['name' => 'screenPageViews'],
-                ['name' => 'bounceRate'],
-                ['name' => 'averageSessionDuration'],
-                ['name' => 'keyEvents'],
-                ['name' => 'totalRevenue'],
-            ],
+            'metrics'    => array_map(static fn (string $name): array => ['name' => $name], $metricNames),
             'orderBys'   => [['metric' => ['metricName' => 'sessions'], 'desc' => true]],
             'limit'      => $limit,
         ]);
@@ -439,15 +473,15 @@ class GoogleAnalyticsClient
             $label = mb_substr($label, 0, 255);
             $hash = AnalyticsDimensionMetric::dimensionHash($key);
             $bucket = $date . '|' . $hash;
-            $m = (array) ($row['metricValues'] ?? []);
+            $m = $this->mapRowMetrics($row, $payload, $metricNames);
 
-            $visits = (int) round((float) ($m[0]['value'] ?? 0));
-            $users = (int) round((float) ($m[1]['value'] ?? 0));
-            $pageviews = (int) round((float) ($m[2]['value'] ?? 0));
-            $bounce = $this->normalizeGaBounceRate((float) ($m[3]['value'] ?? 0));
-            $duration = max(0.0, round((float) ($m[4]['value'] ?? 0), 2));
-            $conversions = (int) round((float) ($m[5]['value'] ?? 0));
-            $revenue = max(0.0, round((float) ($m[6]['value'] ?? 0), 2));
+            $visits = (int) round($m['sessions'] ?? 0);
+            $users = (int) round($m['totalUsers'] ?? 0);
+            $pageviews = (int) round($m['screenPageViews'] ?? 0);
+            $bounce = $this->normalizeGaBounceRate($m['bounceRate'] ?? 0);
+            $duration = max(0.0, round($m['averageSessionDuration'] ?? 0, 2));
+            $conversions = (int) round($m['keyEvents'] ?? 0);
+            $revenue = max(0.0, round($m['totalRevenue'] ?? 0, 2));
 
             if (!isset($merged[$bucket])) {
                 $merged[$bucket] = [
@@ -502,17 +536,15 @@ class GoogleAnalyticsClient
      */
     protected function fetchGoalEventMetrics(string $dateFrom, string $dateTo, int $limit = 500): array
     {
+        $metricNames = ['keyEvents', 'eventCount', 'eventValue'];
+
         $payload = $this->runReport([
             'dateRanges' => [['startDate' => $dateFrom, 'endDate' => $dateTo]],
             'dimensions' => [
                 ['name' => 'date'],
                 ['name' => 'eventName'],
             ],
-            'metrics'    => [
-                ['name' => 'keyEvents'],
-                ['name' => 'eventCount'],
-                ['name' => 'totalRevenue'],
-            ],
+            'metrics'    => array_map(static fn (string $name): array => ['name' => $name], $metricNames),
             'orderBys'   => [['metric' => ['metricName' => 'eventCount'], 'desc' => true]],
             'limit'      => max(50, min(2000, $limit)),
         ]);
@@ -528,10 +560,10 @@ class GoogleAnalyticsClient
                 continue;
             }
 
-            $m = (array) ($row['metricValues'] ?? []);
-            $keyEvents = (int) round((float) ($m[0]['value'] ?? 0));
-            $eventCount = (int) round((float) ($m[1]['value'] ?? 0));
-            $revenue = max(0.0, round((float) ($m[2]['value'] ?? 0), 2));
+            $m = $this->mapRowMetrics($row, $payload, $metricNames);
+            $keyEvents = (int) round($m['keyEvents'] ?? 0);
+            $eventCount = (int) round($m['eventCount'] ?? 0);
+            $revenue = max(0.0, round($m['eventValue'] ?? 0, 2));
 
             $rows[] = [
                 'date'            => $date,
@@ -759,8 +791,9 @@ class GoogleAnalyticsClient
      *
      * @return array<string, string>|null
      */
-    protected function parseServiceAccountString(string $raw): ?array
+    public function parseServiceAccountString(string $raw): ?array
     {
+        $raw = ltrim($raw, "\xEF\xBB\xBF");
         if (trim($raw) === '') {
             return null;
         }
@@ -772,6 +805,9 @@ class GoogleAnalyticsClient
 
         $email = trim((string) ($decoded['client_email'] ?? ''));
         $key = (string) ($decoded['private_key'] ?? '');
+        if (strpos($key, '\\n') !== false && strpos($key, "\n") === false) {
+            $key = str_replace('\\n', "\n", $key);
+        }
         $tokenUri = trim((string) ($decoded['token_uri'] ?? 'https://oauth2.googleapis.com/token'));
 
         if ($email === '' || !str_contains($key, 'PRIVATE KEY')) {
@@ -786,7 +822,89 @@ class GoogleAnalyticsClient
     }
 
     /**
+     * Map a GA4 report row's metric values by metric header name.
+     *
+     * @param array<string, mixed> $row           Single row from GA4 `rows`.
+     * @param array<string, mixed> $payload       Full GA4 report payload containing `metricHeaders`.
+     * @param array<int, string>   $fallbackNames Fallback metric names when headers are missing.
+     *
+     * @return array<string, float>
+     */
+    public function mapRowMetrics(array $row, array $payload, array $fallbackNames = []): array
+    {
+        $headers = (array) ($payload['metricHeaders'] ?? []);
+        $values = (array) ($row['metricValues'] ?? []);
+        $mapped = [];
+
+        foreach ($values as $idx => $entry) {
+            $name = null;
+            if (isset($headers[$idx]['name']) && is_string($headers[$idx]['name'])) {
+                $name = $headers[$idx]['name'];
+            } elseif (isset($fallbackNames[$idx])) {
+                $name = $fallbackNames[$idx];
+            }
+
+            if ($name !== null && $name !== '') {
+                $mapped[$name] = (float) ($entry['value'] ?? 0);
+            }
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * Remove metrics reported as incompatible in a GA4 HTTP 400 error message.
+     *
+     * @param array<string, mixed> $body         Mutable GA4 `runReport` payload.
+     * @param string               $errorMessage Error message returned by GA4 Data API.
+     *
+     * @return array<int, string> List of removed metric names.
+     */
+    public function stripIncompatibleMetrics(array &$body, string $errorMessage): array
+    {
+        $metrics = (array) ($body['metrics'] ?? []);
+        if (count($metrics) <= 1) {
+            return [];
+        }
+
+        $removed = [];
+        $remaining = [];
+        foreach ($metrics as $metric) {
+            $name = is_array($metric) ? (string) ($metric['name'] ?? '') : '';
+            if ($name !== '' && preg_match('/\b' . preg_quote($name, '/') . '\b/', $errorMessage) === 1) {
+                $removed[] = $name;
+                continue;
+            }
+            $remaining[] = $metric;
+        }
+
+        if (empty($removed) || empty($remaining)) {
+            return [];
+        }
+
+        $body['metrics'] = array_values($remaining);
+
+        if (!empty($body['orderBys']) && is_array($body['orderBys'])) {
+            $body['orderBys'] = array_values(array_filter(
+                $body['orderBys'],
+                static function ($orderBy) use ($removed): bool {
+                    $metricName = is_array($orderBy) ? (string) ($orderBy['metric']['metricName'] ?? '') : '';
+                    return $metricName === '' || !in_array($metricName, $removed, true);
+                }
+            ));
+            if (empty($body['orderBys'])) {
+                unset($body['orderBys']);
+            }
+        }
+
+        return $removed;
+    }
+
+    /**
      * Execute a POST request against the GA4 `runReport` endpoint.
+     *
+     * Automatically refreshes OAuth2 access tokens on HTTP 401 and strips incompatible
+     * metrics reported by GA4 Data API on HTTP 400 (up to 4 retries).
      *
      * @param array<string, mixed> $body Request payload.
      *
@@ -800,20 +918,44 @@ class GoogleAnalyticsClient
             throw new \RuntimeException('Google Analytics 4 is not configured.');
         }
 
-        $response = Http::timeout(25)
-            ->retry(1, 300, null, false)
-            ->withToken($this->getAccessToken())
-            ->post(self::API_BASE . '/properties/' . $this->propertyId() . ':runReport', $body);
+        $endpoint = self::API_BASE . '/properties/' . $this->propertyId() . ':runReport';
+        $refreshedToken = false;
+        $compatRetries = 0;
 
-        if (!$response->successful()) {
-            throw new \RuntimeException(
-                $this->extractError($response->json(), $response->status(), $response->body())
-            );
+        while (true) {
+            $token = $this->getAccessToken($refreshedToken);
+            $response = Http::timeout(25)
+                ->retry(1, 300, null, false)
+                ->withToken($token)
+                ->post($endpoint, $body);
+
+            if ($response->successful()) {
+                $json = $response->json();
+
+                return is_array($json) ? $json : [];
+            }
+
+            $status = $response->status();
+            if ($status === 401 && !$refreshedToken) {
+                $refreshedToken = true;
+                continue;
+            }
+
+            $errorMessage = $this->extractError($response->json(), $status, $response->body());
+            if (
+                $status === 400
+                && $compatRetries < 4
+                && (stripos($errorMessage, 'incompatible') !== false || stripos($errorMessage, 'Please remove') !== false)
+            ) {
+                $removed = $this->stripIncompatibleMetrics($body, $errorMessage);
+                if (!empty($removed)) {
+                    $compatRetries++;
+                    continue;
+                }
+            }
+
+            throw new \RuntimeException($errorMessage);
         }
-
-        $json = $response->json();
-
-        return is_array($json) ? $json : [];
     }
 
     /**

@@ -604,6 +604,13 @@
                 if (icon) icon.classList.remove('anl-spin');
                 if (span) span.textContent = origText;
                 if (data.ok) {
+                    if (data.status === 'partial' && data.message) {
+                        if (window.admin && admin.toastr && typeof admin.toastr.warning === 'function') {
+                            admin.toastr.warning(data.message);
+                        } else {
+                            alert(data.message);
+                        }
+                    }
                     window.location.reload();
                 } else {
                     alert(data.message || 'Sync finished with status: ' + data.status);

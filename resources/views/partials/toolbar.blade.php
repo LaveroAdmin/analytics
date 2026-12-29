@@ -7,7 +7,7 @@
     $exportUrl = $exportUrl ?? null;
     $lastSyncMeta = $lastSyncMeta ?? null;
     $presets = [7, 14, 30, 90, 365];
-    $baseQuery = request()->except(['preset', 'from', 'to', 'mode', 'strategy']);
+    $baseQuery = request()->except(['preset', 'from', 'to', 'strategy']);
 @endphp
 
 <div class="la-toolbar anl-toolbar">
@@ -22,7 +22,7 @@
             <div class="la-segmented anl-btn-group-full" role="group" aria-label="{{ trans('lavero-admin-analytics::analytics.period') }}">
                 @foreach($presets as $days)
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->except(['from', 'to']), ['preset' => $days])) }}"
-                       class="la-segmented__item {{ $activePreset === (string) $days ? 'is-active' : '' }}">
+                       class="la-segmented__item {{ $activePreset === (string) $days ? 'is-active' : '' }}"@if($activePreset === (string) $days) aria-current="page"@endif>
                         {{ $days }}{{ trans('lavero-admin-analytics::analytics.days_short') }}
                     </a>
                 @endforeach
@@ -40,19 +40,19 @@
             @if($showModes)
                 <div class="la-segmented anl-btn-group-full" role="group" aria-label="Provider Mode">
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'combined'])) }}"
-                       class="la-segmented__item {{ $activeMode === 'combined' ? 'is-active' : '' }}">
+                       class="la-segmented__item {{ $activeMode === 'combined' ? 'is-active' : '' }}"@if($activeMode === 'combined') aria-current="page"@endif>
                         <span class="la-dot la-dot--combined"></span>{{ trans('lavero-admin-analytics::analytics.mode_combined') }}
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'compare'])) }}"
-                       class="la-segmented__item {{ $activeMode === 'compare' ? 'is-active' : '' }}">
+                       class="la-segmented__item {{ $activeMode === 'compare' ? 'is-active' : '' }}"@if($activeMode === 'compare') aria-current="page"@endif>
                         <span class="la-dot la-dot--compare"></span>{{ trans('lavero-admin-analytics::analytics.mode_compare') }}
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'yandex'])) }}"
-                       class="la-segmented__item {{ $activeMode === 'yandex' ? 'is-active' : '' }}">
+                       class="la-segmented__item {{ $activeMode === 'yandex' ? 'is-active' : '' }}"@if($activeMode === 'yandex') aria-current="page"@endif>
                         <span class="la-dot la-dot--ym"></span>YM
                     </a>
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'google'])) }}"
-                       class="la-segmented__item {{ $activeMode === 'google' ? 'is-active' : '' }}">
+                       class="la-segmented__item {{ $activeMode === 'google' ? 'is-active' : '' }}"@if($activeMode === 'google') aria-current="page"@endif>
                         <span class="la-dot la-dot--ga"></span>GA4
                     </a>
                 </div>

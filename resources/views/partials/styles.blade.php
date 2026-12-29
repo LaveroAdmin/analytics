@@ -915,7 +915,8 @@
             display: flex;
             width: 100%;
         }
-        .anl-btn-group-full > .btn {
+        .anl-btn-group-full > .btn,
+        .anl-btn-group-full > .la-segmented__item {
             flex: 1 1 0;
             padding-left: 0.4rem;
             padding-right: 0.4rem;
