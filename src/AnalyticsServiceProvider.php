@@ -54,9 +54,11 @@ class AnalyticsServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        $this->loadMigrationsFrom(__DIR__ . '/../database/migrations');
+        $this->loadUnpublishedMigrations(__DIR__ . '/../database/migrations');
         $this->loadViewsFrom(__DIR__ . '/../resources/views', 'lavero-admin-analytics');
         $this->loadTranslationsFrom(__DIR__ . '/../resources/lang', 'lavero-admin-analytics');
+
+        $this->registerPublishing();
 
         Analytics::boot();
 
@@ -65,6 +67,48 @@ class AnalyticsServiceProvider extends ServiceProvider
         $this->registerCommands();
         $this->registerAdminMacros();
         $this->registerCookieConsentIntegration();
+    }
+
+    /**
+     * Register publishable resources for safe customization.
+     *
+     * @return void
+     */
+    protected function registerPublishing(): void
+    {
+        $langPath = function_exists('lang_path')
+            ? lang_path('vendor/lavero-admin-analytics')
+            : resource_path('lang/vendor/lavero-admin-analytics');
+
+        $this->publishes([
+            __DIR__ . '/../resources/views' => resource_path('views/vendor/lavero-admin-analytics'),
+        ], 'lavero-admin-analytics-views');
+
+        $this->publishes([
+            __DIR__ . '/../resources/lang' => $langPath,
+        ], 'lavero-admin-analytics-lang');
+
+        $this->publishes([
+            __DIR__ . '/../database/migrations' => database_path('migrations'),
+        ], 'lavero-admin-analytics-migrations');
+    }
+
+    /**
+     * Register package migrations that have not been published to the application.
+     *
+     * @param string $directory Absolute path to the package migrations directory.
+     *
+     * @return void
+     */
+    protected function loadUnpublishedMigrations(string $directory): void
+    {
+        $this->callAfterResolving('migrator', static function ($migrator) use ($directory): void {
+            foreach (glob($directory . '/*.php') ?: [] as $file) {
+                if (!file_exists(database_path('migrations/' . basename($file)))) {
+                    $migrator->path($file);
+                }
+            }
+        });
     }
 
     /**

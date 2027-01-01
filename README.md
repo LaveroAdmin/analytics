@@ -120,9 +120,31 @@ window.LaveroAnalytics.event('cta_click', { location: 'hero' });
 analytics()->reachGoal('purchase', ['value' => 4500]);
 ```
 
+## Publishing
+
+Publish extension resources safely for customization:
+
+```bash
+php artisan admin:publish analytics
+php artisan vendor:publish --tag=lavero-admin-analytics-views
+php artisan vendor:publish --tag=lavero-admin-analytics-lang
+php artisan vendor:publish --tag=lavero-admin-analytics-migrations
+```
+
 ## Documentation
 
 Full documentation is available at [docs/extensions/analytics.md](https://github.com/LaveroAdmin/docs/blob/master/extensions/analytics.md).
+
+## Publishing
+
+Publish extension resources safely for customization:
+
+```bash
+php artisan admin:publish analytics
+php artisan vendor:publish --tag=lavero-admin-analytics-views
+php artisan vendor:publish --tag=lavero-admin-analytics-lang
+php artisan vendor:publish --tag=lavero-admin-analytics-migrations
+```
 
 ## License
 
