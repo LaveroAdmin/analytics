@@ -8,6 +8,7 @@ use LaveroAdmin\Admin\Controllers\AdminController;
 use LaveroAdmin\Admin\Facades\Admin;
 use LaveroAdmin\Admin\Form;
 use LaveroAdmin\Admin\Grid;
+use LaveroAdmin\Admin\Layout\Content;
 use LaveroAdmin\Admin\Show;
 
 /**
@@ -23,6 +24,79 @@ class AnnotationController extends AdminController
     protected function title(): string
     {
         return trans('lavero-admin-analytics::analytics.annotations_title');
+    }
+
+    /**
+     * Render the annotations list with shared analytics navigation tabs.
+     *
+     * @param Content $content Layout content builder.
+     *
+     * @return Content
+     */
+    public function index(Content $content): Content
+    {
+        $this->renderNavHeader($content);
+
+        return parent::index($content);
+    }
+
+    /**
+     * Render the annotation detail page with shared analytics navigation tabs.
+     *
+     * @param mixed   $id      Record primary key.
+     * @param Content $content Layout content builder.
+     *
+     * @return Content
+     */
+    public function show($id, Content $content): Content
+    {
+        $this->renderNavHeader($content);
+
+        return parent::show($id, $content);
+    }
+
+    /**
+     * Render the annotation edit form with shared analytics navigation tabs.
+     *
+     * @param mixed   $id      Record primary key.
+     * @param Content $content Layout content builder.
+     *
+     * @return Content
+     */
+    public function edit($id, Content $content): Content
+    {
+        $this->renderNavHeader($content);
+
+        return parent::edit($id, $content);
+    }
+
+    /**
+     * Render the annotation create form with shared analytics navigation tabs.
+     *
+     * @param Content $content Layout content builder.
+     *
+     * @return Content
+     */
+    public function create(Content $content): Content
+    {
+        $this->renderNavHeader($content);
+
+        return parent::create($content);
+    }
+
+    /**
+     * Append shared analytics styles and navigation tabs to the layout.
+     *
+     * @param Content $content Layout content builder.
+     *
+     * @return void
+     */
+    protected function renderNavHeader(Content $content): void
+    {
+        $content->row(
+            view('lavero-admin-analytics::partials.styles')->render()
+            . view('lavero-admin-analytics::partials.nav', ['active' => 'annotations'])->render()
+        );
     }
 
     /**
