@@ -17,10 +17,6 @@
     $nr = $data['new_returning'] ?? ['new' => 0, 'returning' => 0, 'new_pct' => 0.0];
     $ymCounterId = AnalyticsUi::yandexCounterId();
 
-    $lastSyncMeta = !empty($data['last_sync']['finished_at'])
-        ? trans('lavero-admin-analytics::analytics.last_sync') . ': ' . $data['last_sync']['finished_at']
-        : null;
-
     $healthColor = match ($health['grade'] ?? 'none') {
         'excellent' => '#10B981',
         'good'      => '#3b82f6',
@@ -156,11 +152,10 @@
 
 <div class="anl-hub">
     @include('lavero-admin-analytics::partials.toolbar', [
-        'period'       => $data['period'],
-        'mode'         => $data['mode'],
-        'strategy'     => $data['strategy'],
-        'lastSyncMeta' => $lastSyncMeta,
-        'exportUrl'    => route('analytics.overview.export', request()->all()),
+        'period'    => $data['period'],
+        'mode'      => $data['mode'],
+        'strategy'  => $data['strategy'],
+        'exportUrl' => route('analytics.overview.export', request()->all()),
     ])
 
     @if(!$yandexConfigured && !$googleConfigured)

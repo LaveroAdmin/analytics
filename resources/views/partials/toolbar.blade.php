@@ -5,7 +5,6 @@
     $showModes = $showModes ?? true;
     $showStrategy = $showStrategy ?? true;
     $exportUrl = $exportUrl ?? null;
-    $lastSyncMeta = $lastSyncMeta ?? null;
     $bothEnabled = \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::hasBothProviders();
     $presets = [7, 14, 30, 90, 365];
     $baseQuery = request()->except($bothEnabled ? ['preset', 'from', 'to', 'strategy'] : ['preset', 'from', 'to', 'strategy', 'mode']);
@@ -67,10 +66,6 @@
                         <option value="sum" @selected($activeStrategy === 'sum')>{{ trans('lavero-admin-analytics::analytics.strategy_sum') }}</option>
                         <option value="primary_fallback" @selected($activeStrategy === 'primary_fallback')>{{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback') }}</option>
                     </select>
-                @endif
-
-                @if($lastSyncMeta)
-                    <span class="small text-muted la-tabular d-none d-xxl-inline">{{ $lastSyncMeta }}</span>
                 @endif
 
                 <button type="button"
