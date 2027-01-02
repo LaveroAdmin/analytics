@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
+use LaveroAdmin\Admin\Analytics\Services\GoogleAnalyticsClient;
+use LaveroAdmin\Admin\Analytics\Services\YandexMetrikaClient;
 
 /**
  * Key-value settings store for analytics providers, tracking, and sync options.
@@ -358,6 +360,79 @@ class AnalyticsSetting extends Model
             Cache::forget(self::CACHE_KEY);
         } catch (\Throwable) {
         }
+    }
+
+    /**
+     * Determine whether the specified analytics provider is enabled with a valid identifier.
+     *
+     * @param string $provider Provider code (`yandex` or `google`).
+     *
+     * @return bool
+     */
+    public static function isProviderEnabled(string $provider): bool
+    {
+        if ($provider === 'yandex') {
+            return static::getBool('yandex_enabled', false)
+                && YandexMetrikaClient::extractCounterId(static::getValue('yandex_counter_id', '')) !== '';
+        }
+
+        if ($provider === 'google') {
+            if (!static::getBool('google_enabled', false)) {
+                return false;
+            }
+
+            $measurementId = trim(static::getValue('google_measurement_id', ''));
+            $gtmId = trim(static::getValue('google_gtm_id', ''));
+            $propertyId = GoogleAnalyticsClient::extractPropertyId(static::getValue('google_property_id', ''));
+
+            return preg_match('/^G-[A-Z0-9]+$/i', $measurementId) === 1
+                || preg_match('/^GTM-[A-Z0-9]+$/i', $gtmId) === 1
+                || $propertyId !== '';
+        }
+
+        return false;
+    }
+
+    /**
+     * Return the list of currently enabled provider codes.
+     *
+     * @return array<int, string>
+     */
+    public static function enabledProviders(): array
+    {
+        $enabled = [];
+
+        if (static::isProviderEnabled('yandex')) {
+            $enabled[] = 'yandex';
+        }
+
+        if (static::isProviderEnabled('google')) {
+            $enabled[] = 'google';
+        }
+
+        return $enabled;
+    }
+
+    /**
+     * Determine whether both Yandex Metrika and Google Analytics 4 are enabled.
+     *
+     * @return bool
+     */
+    public static function hasBothProviders(): bool
+    {
+        return static::isProviderEnabled('yandex') && static::isProviderEnabled('google');
+    }
+
+    /**
+     * Return the sole enabled provider code, or null when zero or both providers are enabled.
+     *
+     * @return string|null
+     */
+    public static function singleEnabledProvider(): ?string
+    {
+        $enabled = static::enabledProviders();
+
+        return count($enabled) === 1 ? $enabled[0] : null;
     }
 
     /**

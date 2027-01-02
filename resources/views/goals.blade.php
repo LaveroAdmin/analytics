@@ -5,6 +5,9 @@
     use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
     use LaveroAdmin\Admin\Analytics\Support\AnalyticsUi;
 
+    $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+    $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
+    $bothEnabled = $ymEnabled && $gaEnabled;
     $currency = AnalyticsSetting::getValue('currency', 'RUB');
     $discThreshold = (float) AnalyticsSetting::getInt('discrepancy_threshold', 20);
     $goalsChartItems = array_map(static fn ($g) => [
@@ -61,7 +64,7 @@
     @if(!empty($goalsChartItems))
         <div class="card anl-card mb-3">
             <div class="card-header">
-                <span class="anl-card-head-title"><i class="icon-chart-bar text-primary"></i>{{ trans('lavero-admin-analytics::analytics.top_goals_chart') }}</span>
+                <span class="anl-card-head-title"><i class="icon-chart-bar text-primary"></i>{{ trans($bothEnabled ? 'lavero-admin-analytics::analytics.top_goals_chart' : 'lavero-admin-analytics::analytics.top_goals_chart_single') }}</span>
             </div>
             <div class="card-body">
                 <div data-anl-chart="bars" data-chart='@json($goalsBarCfg)'></div>
@@ -81,19 +84,23 @@
         </div>
         <div class="card-body p-0">
             @if(empty($report['goals']))
-                {!! AnalyticsUi::emptyState('icon-bullseye', trans('lavero-admin-analytics::analytics.no_goals_yet')) !!}
+                {!! AnalyticsUi::emptyState('icon-bullseye', trans($ymEnabled ? 'lavero-admin-analytics::analytics.no_goals_yet' : 'lavero-admin-analytics::analytics.no_goals_yet_single')) !!}
             @else
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 anl-table" id="anl-tbl-goals">
                         <thead>
                         <tr>
                             <th data-anl-sort="text">{{ trans('lavero-admin-analytics::analytics.goal_name') }}</th>
-                            <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.mode_combined') }}</th>
-                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
-                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
+                            <th class="text-end" data-anl-sort="num">{{ trans($bothEnabled ? 'lavero-admin-analytics::analytics.mode_combined' : 'lavero-admin-analytics::analytics.kpi_conversions') }}</th>
+                            @if($bothEnabled)
+                                <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
+                                <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
+                            @endif
                             <th class="text-end" data-anl-sort="num" style="min-width:110px;">CR</th>
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_revenue') }}</th>
-                            <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.discrepancy') }}</th>
+                            @if($bothEnabled)
+                                <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.discrepancy') }}</th>
+                            @endif
                         </tr>
                         </thead>
                         <tbody>
@@ -104,27 +111,31 @@
                                     <div class="fw-semibold">{{ $g['name'] }}</div>
                                     <div class="small text-muted">
                                         <code class="la-code">{{ $g['slug'] }}</code>
-                                        @if($g['yandex_goal_id']) · YM: {{ $g['yandex_goal_id'] }} @endif
-                                        @if($g['ga4_event_name']) · GA4: {{ $g['ga4_event_name'] }} @endif
+                                        @if($ymEnabled && $g['yandex_goal_id']) · YM: {{ $g['yandex_goal_id'] }} @endif
+                                        @if($gaEnabled && $g['ga4_event_name']) · GA4: {{ $g['ga4_event_name'] }} @endif
                                     </div>
                                 </td>
                                 <td class="text-end fw-bold tabular-nums" data-anl-val="{{ (int) $g['combined'] }}">{{ AnalyticsUi::formatInt($g['combined']) }}</td>
-                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['yandex'] }}">{{ AnalyticsUi::formatInt($g['yandex']) }}</td>
-                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['google'] }}">{{ AnalyticsUi::formatInt($g['google']) }}</td>
+                                @if($bothEnabled)
+                                    <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['yandex'] }}">{{ AnalyticsUi::formatInt($g['yandex']) }}</td>
+                                    <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $g['google'] }}">{{ AnalyticsUi::formatInt($g['google']) }}</td>
+                                @endif
                                 <td class="text-end tabular-nums" data-anl-val="{{ $cr }}">
                                     <div class="mb-1">{{ AnalyticsUi::formatPercent($cr, 2) }}</div>
                                     {!! AnalyticsUi::barTrack(($cr / $maxGoalCr) * 100, '#10B981') !!}
                                 </td>
                                 <td class="text-end tabular-nums" data-anl-val="{{ (float) $g['revenue'] }}">{{ AnalyticsUi::formatFloat($g['revenue'], 2) }}</td>
-                                <td class="text-end tabular-nums" data-anl-val="{{ (float) $g['discrepancy'] }}">
-                                    @if($g['yandex'] > 0 && $g['google'] > 0)
-                                        <span class="badge {{ $g['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
-                                            {{ AnalyticsUi::formatPercent($g['discrepancy']) }}
-                                        </span>
-                                    @else
-                                        <span class="text-muted small">—</span>
-                                    @endif
-                                </td>
+                                @if($bothEnabled)
+                                    <td class="text-end tabular-nums" data-anl-val="{{ (float) $g['discrepancy'] }}">
+                                        @if($g['yandex'] > 0 && $g['google'] > 0)
+                                            <span class="badge {{ $g['discrepancy'] >= $discThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
+                                                {{ AnalyticsUi::formatPercent($g['discrepancy']) }}
+                                            </span>
+                                        @else
+                                            <span class="text-muted small">—</span>
+                                        @endif
+                                    </td>
+                                @endif
                             </tr>
                         @endforeach
                         </tbody>

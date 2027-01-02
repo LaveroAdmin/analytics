@@ -4,6 +4,9 @@
 @php
     $ymStatus = $ymStatus ?? 'none';
     $gaStatus = $gaStatus ?? 'none';
+    $ymActive = $ymActive ?? \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::isProviderEnabled('yandex');
+    $gaActive = $gaActive ?? \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::isProviderEnabled('google');
+    $bothEnabled = $bothEnabled ?? ($ymActive && $gaActive);
     $gaServiceEmail = $gaServiceEmail ?? '';
     $lastSync = $lastSync ?? null;
     $dbStats = $dbStats ?? ['daily' => 0, 'pages' => 0, 'linked_pages' => 0, 'dimensions' => 0, 'min_date' => null, 'max_date' => null];
@@ -12,9 +15,10 @@
 
     $statusBadge = static function (string $status): array {
         return match ($status) {
-            'full'   => ['cls' => 'anl-badge-up', 'label' => trans('lavero-admin-analytics::analytics.status_full')],
-            'script' => ['cls' => 'anl-badge-warn', 'label' => trans('lavero-admin-analytics::analytics.status_script_only')],
-            default  => ['cls' => 'anl-badge-neutral', 'label' => trans('lavero-admin-analytics::analytics.not_configured')],
+            'full'     => ['cls' => 'anl-badge-up', 'label' => trans('lavero-admin-analytics::analytics.status_full')],
+            'script'   => ['cls' => 'anl-badge-warn', 'label' => trans('lavero-admin-analytics::analytics.status_script_only')],
+            'disabled' => ['cls' => 'anl-badge-neutral', 'label' => trans('lavero-admin-analytics::analytics.status_off')],
+            default    => ['cls' => 'anl-badge-neutral', 'label' => trans('lavero-admin-analytics::analytics.not_configured')],
         };
     };
     $ymBadge = $statusBadge($ymStatus);
@@ -95,7 +99,7 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" data-bs-toggle="tab" data-bs-target="#anl-tab-sync" type="button" role="tab">
-                    <i class="icon-sliders-h"></i>{{ trans('lavero-admin-analytics::analytics.tab_sync') }}
+                    <i class="icon-sliders-h"></i>{{ trans($bothEnabled ? 'lavero-admin-analytics::analytics.tab_sync' : 'lavero-admin-analytics::analytics.tab_sync_single') }}
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -145,7 +149,7 @@
                                     </div>
                                     <div class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" name="yandex_enabled" id="yandex_enabled" value="1" @checked(($settings['yandex_enabled'] ?? '0') === '1')>
-                                        <label class="form-check-label small fw-semibold" for="yandex_enabled">{{ trans('lavero-admin-analytics::analytics.enable_script_short') }}</label>
+                                        <label class="form-check-label small fw-semibold" for="yandex_enabled">{{ trans('lavero-admin-analytics::analytics.enable_provider_short') }}</label>
                                     </div>
                                 </div>
 
@@ -267,7 +271,7 @@
                                     </div>
                                     <div class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" name="google_enabled" id="google_enabled" value="1" @checked(($settings['google_enabled'] ?? '0') === '1')>
-                                        <label class="form-check-label small fw-semibold" for="google_enabled">{{ trans('lavero-admin-analytics::analytics.enable_script_short') }}</label>
+                                        <label class="form-check-label small fw-semibold" for="google_enabled">{{ trans('lavero-admin-analytics::analytics.enable_provider_short') }}</label>
                                     </div>
                                 </div>
 
@@ -501,35 +505,39 @@
                 {{-- TAB 3: Combined Metrics & Sync --}}
                 <div class="tab-pane fade" id="anl-tab-sync" role="tabpanel">
                     <div class="row g-3">
-                        <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.strategy_label') }}</label>
-                            <select name="combined_strategy" class="form-select">
-                                <option value="smart" @selected(($settings['combined_strategy'] ?? 'smart') === 'smart')>{{ trans('lavero-admin-analytics::analytics.strategy_smart') }}</option>
-                                <option value="average" @selected(($settings['combined_strategy'] ?? '') === 'average')>{{ trans('lavero-admin-analytics::analytics.strategy_average') }}</option>
-                                <option value="sum" @selected(($settings['combined_strategy'] ?? '') === 'sum')>{{ trans('lavero-admin-analytics::analytics.strategy_sum') }}</option>
-                                <option value="primary_fallback" @selected(($settings['combined_strategy'] ?? '') === 'primary_fallback')>{{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback') }}</option>
-                            </select>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.primary_provider') }}</label>
-                            <select name="primary_provider" class="form-select">
-                                <option value="yandex" @selected(($settings['primary_provider'] ?? 'yandex') === 'yandex')>Yandex</option>
-                                <option value="google" @selected(($settings['primary_provider'] ?? '') === 'google')>Google</option>
-                            </select>
-                        </div>
-                        <div class="col-6 col-md-3">
+                        @if($bothEnabled)
+                            <div class="col-12 col-md-6">
+                                <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.strategy_label') }}</label>
+                                <select name="combined_strategy" class="form-select">
+                                    <option value="smart" @selected(($settings['combined_strategy'] ?? 'smart') === 'smart')>{{ trans('lavero-admin-analytics::analytics.strategy_smart') }}</option>
+                                    <option value="average" @selected(($settings['combined_strategy'] ?? '') === 'average')>{{ trans('lavero-admin-analytics::analytics.strategy_average') }}</option>
+                                    <option value="sum" @selected(($settings['combined_strategy'] ?? '') === 'sum')>{{ trans('lavero-admin-analytics::analytics.strategy_sum') }}</option>
+                                    <option value="primary_fallback" @selected(($settings['combined_strategy'] ?? '') === 'primary_fallback')>{{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback') }}</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.primary_provider') }}</label>
+                                <select name="primary_provider" class="form-select">
+                                    <option value="yandex" @selected(($settings['primary_provider'] ?? 'yandex') === 'yandex')>Yandex</option>
+                                    <option value="google" @selected(($settings['primary_provider'] ?? '') === 'google')>Google</option>
+                                </select>
+                            </div>
+                        @endif
+                        <div class="{{ $bothEnabled ? 'col-6 col-md-3' : 'col-12 col-md-4' }}">
                             <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.currency') }}</label>
                             <input type="text" name="currency" class="form-control" value="{{ $settings['currency'] ?? 'RUB' }}">
                         </div>
 
-                        <div class="col-12">
-                            <div class="anl-hint-box small text-muted">
-                                <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_smart') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_smart_desc') }}</div>
-                                <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_average') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_average_desc') }}</div>
-                                <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_sum') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_sum_desc') }}</div>
-                                <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback_desc') }}</div>
+                        @if($bothEnabled)
+                            <div class="col-12">
+                                <div class="anl-hint-box small text-muted">
+                                    <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_smart') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_smart_desc') }}</div>
+                                    <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_average') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_average_desc') }}</div>
+                                    <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_sum') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_sum_desc') }}</div>
+                                    <div><strong>{{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback') }}:</strong> {{ trans('lavero-admin-analytics::analytics.strategy_primary_fallback_desc') }}</div>
+                                </div>
                             </div>
-                        </div>
+                        @endif
 
                         <div class="col-6 col-md-3">
                             <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.sync_days') }}</label>
@@ -548,7 +556,7 @@
                             <input type="number" name="retention_days" min="30" max="1825" class="form-control" value="{{ $settings['retention_days'] ?? '400' }}">
                         </div>
 
-                        <div class="col-12 col-md-4">
+                        <div class="{{ $bothEnabled ? 'col-12 col-md-4' : 'col-6 col-md-6' }}">
                             <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.default_period_label') }}</label>
                             <select name="default_period" class="form-select">
                                 @foreach([7, 14, 30, 90, 365] as $dp)
@@ -556,14 +564,16 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-6 col-md-4">
-                            <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.discrepancy_threshold_label') }}</label>
-                            <div class="input-group">
-                                <input type="number" name="discrepancy_threshold" min="5" max="100" class="form-control" value="{{ $settings['discrepancy_threshold'] ?? '20' }}">
-                                <span class="input-group-text">%</span>
+                        @if($bothEnabled)
+                            <div class="col-6 col-md-4">
+                                <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.discrepancy_threshold_label') }}</label>
+                                <div class="input-group">
+                                    <input type="number" name="discrepancy_threshold" min="5" max="100" class="form-control" value="{{ $settings['discrepancy_threshold'] ?? '20' }}">
+                                    <span class="input-group-text">%</span>
+                                </div>
                             </div>
-                        </div>
-                        <div class="col-6 col-md-4">
+                        @endif
+                        <div class="{{ $bothEnabled ? 'col-6 col-md-4' : 'col-6 col-md-6' }}">
                             <label class="form-label fw-semibold small">{{ trans('lavero-admin-analytics::analytics.high_bounce_threshold_label') }}</label>
                             <div class="input-group">
                                 <input type="number" name="high_bounce_threshold" min="20" max="100" class="form-control" value="{{ $settings['high_bounce_threshold'] ?? '65' }}">
@@ -631,11 +641,13 @@
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-3 rounded border" style="background:var(--code-bg,#f8fafc);">
                         <div class="d-flex flex-wrap align-items-center gap-2">
-                            <select id="anl-manual-sync-provider" class="form-select form-select-sm" style="width:auto;">
-                                <option value="all">{{ trans('lavero-admin-analytics::analytics.all_providers') }}</option>
-                                <option value="yandex">{{ trans('lavero-admin-analytics::analytics.provider_yandex') }}</option>
-                                <option value="google">{{ trans('lavero-admin-analytics::analytics.provider_google') }}</option>
-                            </select>
+                            @if($bothEnabled)
+                                <select id="anl-manual-sync-provider" class="form-select form-select-sm" style="width:auto;">
+                                    <option value="all">{{ trans('lavero-admin-analytics::analytics.all_providers') }}</option>
+                                    <option value="yandex">{{ trans('lavero-admin-analytics::analytics.provider_yandex') }}</option>
+                                    <option value="google">{{ trans('lavero-admin-analytics::analytics.provider_google') }}</option>
+                                </select>
+                            @endif
                             <select id="anl-manual-sync-days" class="form-select form-select-sm" style="width:auto;">
                                 <option value="7">7{{ trans('lavero-admin-analytics::analytics.days_short') }}</option>
                                 <option value="30" selected>30{{ trans('lavero-admin-analytics::analytics.days_short') }}</option>
@@ -645,7 +657,11 @@
                                     class="btn btn-sm btn-primary text-nowrap"
                                     data-anl-sync
                                     data-sync-url="{{ route('analytics.sync') }}"
-                                    data-provider-target="#anl-manual-sync-provider"
+                                    @if($bothEnabled)
+                                        data-provider-target="#anl-manual-sync-provider"
+                                    @elseif($ymActive || $gaActive)
+                                        data-provider="{{ $ymActive ? 'yandex' : 'google' }}"
+                                    @endif
                                     data-days-target="#anl-manual-sync-days">
                                 <i class="icon-sync me-1"></i><span>{{ trans('lavero-admin-analytics::analytics.sync_now') }}</span>
                             </button>

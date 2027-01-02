@@ -46,10 +46,19 @@ class ContentAnalyticsController extends Controller
         ];
 
         $report = $contentService->getContentReport($period['from'], $period['to'], $filters);
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
 
-        return Admin::content(static function (Content $content) use ($report, $filters): void {
+        $descKey = 'content_desc';
+        if ($ymEnabled && !$gaEnabled) {
+            $descKey = 'content_desc_yandex';
+        } elseif ($gaEnabled && !$ymEnabled) {
+            $descKey = 'content_desc_google';
+        }
+
+        return Admin::content(static function (Content $content) use ($report, $filters, $descKey): void {
             $content->header(trans('lavero-admin-analytics::analytics.content_title'));
-            $content->description(trans('lavero-admin-analytics::analytics.content_desc'));
+            $content->description(trans('lavero-admin-analytics::analytics.' . $descKey));
             $content->body(view('lavero-admin-analytics::content', [
                 'report'  => $report,
                 'filters' => $filters,
@@ -140,29 +149,49 @@ class ContentAnalyticsController extends Controller
         $report = $contentService->getContentReport($period['from'], $period['to'], $filters);
 
         $filename = "analytics-content-{$filters['view']}-{$period['from']}-{$period['to']}.csv";
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
 
-        return response()->streamDownload(static function () use ($report): void {
+        return response()->streamDownload(static function () use ($report, $bothEnabled): void {
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['source', 'title', 'path', 'published_at', 'pageviews', 'ym_pageviews', 'ga_pageviews', 'visits', 'bounce_rate', 'avg_duration', 'conversions', 'trend_pct']);
+            if ($bothEnabled) {
+                fputcsv($out, ['source', 'title', 'path', 'published_at', 'pageviews', 'ym_pageviews', 'ga_pageviews', 'visits', 'bounce_rate', 'avg_duration', 'conversions', 'trend_pct']);
+            } else {
+                fputcsv($out, ['source', 'title', 'path', 'published_at', 'pageviews', 'visits', 'bounce_rate', 'avg_duration', 'conversions', 'trend_pct']);
+            }
             foreach ($report['rows'] as $row) {
-                fputcsv($out, [
-                    $row['source_label'],
-                    $row['title'],
-                    $row['path'],
-                    $row['published_at'],
-                    $row['pageviews'],
-                    $row['ym_pageviews'],
-                    $row['ga_pageviews'],
-                    $row['visits'],
-                    $row['bounce_rate'],
-                    $row['avg_duration'],
-                    $row['conversions'],
-                    $row['trend']['pct'] ?? 0,
-                ]);
+                if ($bothEnabled) {
+                    fputcsv($out, [
+                        $row['source_label'],
+                        $row['title'],
+                        $row['path'],
+                        $row['published_at'],
+                        $row['pageviews'],
+                        $row['ym_pageviews'],
+                        $row['ga_pageviews'],
+                        $row['visits'],
+                        $row['bounce_rate'],
+                        $row['avg_duration'],
+                        $row['conversions'],
+                        $row['trend']['pct'] ?? 0,
+                    ]);
+                } else {
+                    fputcsv($out, [
+                        $row['source_label'],
+                        $row['title'],
+                        $row['path'],
+                        $row['published_at'],
+                        $row['pageviews'],
+                        $row['visits'],
+                        $row['bounce_rate'],
+                        $row['avg_duration'],
+                        $row['conversions'],
+                        $row['trend']['pct'] ?? 0,
+                    ]);
+                }
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);

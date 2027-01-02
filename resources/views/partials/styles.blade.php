@@ -692,13 +692,26 @@
     }
     .anl-tool-links {
         vertical-align: middle;
-        opacity: 0.45;
-        transition: opacity 0.15s ease;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.15s ease, visibility 0.15s ease;
     }
     .anl-tool-links--visible,
     tr:hover .anl-tool-links,
-    .anl-tool-links:hover {
+    tr:focus-within .anl-tool-links,
+    .anl-tool-links:hover,
+    .anl-tool-links:focus-within {
         opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+    }
+    @media (hover: none) and (pointer: coarse) {
+        .anl-tool-links {
+            opacity: 0.75;
+            visibility: visible;
+            pointer-events: auto;
+        }
     }
     .anl-tool-btn {
         color: var(--text-muted, #64748b);

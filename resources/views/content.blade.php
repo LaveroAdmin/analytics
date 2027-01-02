@@ -9,6 +9,7 @@
     $view = $report['view'];
     $highBounceThreshold = (float) AnalyticsSetting::getInt('high_bounce_threshold', 65);
     $ymCounterId = AnalyticsUi::yandexCounterId();
+    $bothEnabled = AnalyticsSetting::hasBothProviders();
     $maxRowPv = 1;
     foreach ($report['rows'] as $r) {
         if ((int) ($r['pageviews'] ?? 0) > $maxRowPv) {
@@ -127,7 +128,9 @@
                         <tr>
                             <th data-anl-sort="text">{{ trans('lavero-admin-analytics::analytics.content_item') }}</th>
                             <th class="text-end" data-anl-sort="num" style="min-width:130px;">{{ trans('lavero-admin-analytics::analytics.kpi_pageviews') }}</th>
-                            <th class="text-end" data-anl-sort="num">YM / GA</th>
+                            @if($bothEnabled)
+                                <th class="text-end" data-anl-sort="num">YM / GA</th>
+                            @endif
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.trend') }}</th>
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_bounce_rate') }}</th>
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_duration') }}</th>
@@ -162,10 +165,12 @@
                                     <div class="fw-bold mb-1">{{ AnalyticsUi::formatInt($pv) }}</div>
                                     {!! AnalyticsUi::barTrack(($pv / $maxRowPv) * 100, '#10B981') !!}
                                 </td>
-                                <td class="text-end small text-muted text-nowrap tabular-nums" data-anl-val="{{ (int) $row['ym_pageviews'] }}">
-                                    <span style="color:#FC3F1D;">{{ AnalyticsUi::formatInt($row['ym_pageviews']) }}</span> /
-                                    <span style="color:#4285F4;">{{ AnalyticsUi::formatInt($row['ga_pageviews']) }}</span>
-                                </td>
+                                @if($bothEnabled)
+                                    <td class="text-end small text-muted text-nowrap tabular-nums" data-anl-val="{{ (int) $row['ym_pageviews'] }}">
+                                        <span style="color:#FC3F1D;">{{ AnalyticsUi::formatInt($row['ym_pageviews']) }}</span> /
+                                        <span style="color:#4285F4;">{{ AnalyticsUi::formatInt($row['ga_pageviews']) }}</span>
+                                    </td>
+                                @endif
                                 <td class="text-end tabular-nums" data-anl-val="{{ (float) ($row['trend']['pct'] ?? 0) }}">
                                     {!! AnalyticsUi::deltaBadge($row['trend'] ?? null) !!}
                                 </td>

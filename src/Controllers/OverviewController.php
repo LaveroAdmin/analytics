@@ -46,14 +46,25 @@ class OverviewController extends Controller
         $strategy = $metrics->resolveStrategy($request->query('strategy'));
 
         $data = $metrics->getOverviewData($period['from'], $period['to'], $mode, $strategy);
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
 
-        return Admin::content(static function (Content $content) use ($data, $yandex, $google): void {
+        $descKey = 'overview_desc';
+        if ($ymEnabled && !$gaEnabled) {
+            $descKey = 'overview_desc_yandex';
+        } elseif ($gaEnabled && !$ymEnabled) {
+            $descKey = 'overview_desc_google';
+        }
+
+        return Admin::content(static function (Content $content) use ($data, $yandex, $google, $ymEnabled, $gaEnabled, $descKey): void {
             $content->header(trans('lavero-admin-analytics::analytics.overview_title'));
-            $content->description(trans('lavero-admin-analytics::analytics.overview_desc'));
+            $content->description(trans('lavero-admin-analytics::analytics.' . $descKey));
             $content->body(view('lavero-admin-analytics::overview', [
-                'data'              => $data,
-                'yandexConfigured'  => $yandex->isConfigured(),
-                'googleConfigured'  => $google->isConfigured(),
+                'data'             => $data,
+                'yandexEnabled'    => $ymEnabled,
+                'googleEnabled'    => $gaEnabled,
+                'yandexConfigured' => $ymEnabled && $yandex->isConfigured(),
+                'googleConfigured' => $gaEnabled && $google->isConfigured(),
             ])->render());
         });
     }
@@ -162,25 +173,39 @@ class OverviewController extends Controller
         $data = $metrics->getOverviewData($period['from'], $period['to'], $mode, $strategy);
 
         $filename = "analytics-overview-{$period['from']}-{$period['to']}.csv";
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
 
-        return response()->streamDownload(static function () use ($data): void {
+        return response()->streamDownload(static function () use ($data, $bothEnabled): void {
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['date', 'combined_visits', 'yandex_visits', 'google_visits', 'combined_pageviews', 'combined_conversions']);
+            if ($bothEnabled) {
+                fputcsv($out, ['date', 'combined_visits', 'yandex_visits', 'google_visits', 'combined_pageviews', 'combined_conversions']);
+            } else {
+                fputcsv($out, ['date', 'visits', 'pageviews', 'conversions']);
+            }
 
             $labels = $data['series']['labels'] ?? [];
             foreach ($labels as $i => $date) {
-                fputcsv($out, [
-                    $date,
-                    $data['series']['combined_visits'][$i] ?? 0,
-                    $data['series']['yandex_visits'][$i] ?? 0,
-                    $data['series']['google_visits'][$i] ?? 0,
-                    $data['series']['combined_pv'][$i] ?? 0,
-                    $data['series']['combined_conv'][$i] ?? 0,
-                ]);
+                if ($bothEnabled) {
+                    fputcsv($out, [
+                        $date,
+                        $data['series']['combined_visits'][$i] ?? 0,
+                        $data['series']['yandex_visits'][$i] ?? 0,
+                        $data['series']['google_visits'][$i] ?? 0,
+                        $data['series']['combined_pv'][$i] ?? 0,
+                        $data['series']['combined_conv'][$i] ?? 0,
+                    ]);
+                } else {
+                    fputcsv($out, [
+                        $date,
+                        $data['series']['combined_visits'][$i] ?? 0,
+                        $data['series']['combined_pv'][$i] ?? 0,
+                        $data['series']['combined_conv'][$i] ?? 0,
+                    ]);
+                }
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);

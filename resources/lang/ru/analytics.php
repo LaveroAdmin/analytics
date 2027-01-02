@@ -448,4 +448,23 @@ return [
     'health_comp_consistency'       => 'Точность ЯМ/GA',
     'top_goals_chart'               => 'Сравнение топ-целей',
     'open_reports'                  => 'Открыть отчёты',
+
+    // Single-provider adaptive mode
+    'overview_desc_yandex'          => 'Показатели аналитики сайта на основе Яндекс.Метрики',
+    'overview_desc_google'          => 'Показатели аналитики сайта на основе Google Analytics 4',
+    'content_desc_yandex'           => 'Совмещение данных Яндекс.Метрики с Eloquent-моделями сайта',
+    'content_desc_google'           => 'Совмещение данных Google Analytics 4 с Eloquent-моделями сайта',
+    'goals_desc_yandex'             => 'Отслеживание и эффективность целей Яндекс.Метрики',
+    'goals_desc_google'             => 'Отслеживание и эффективность событий-конверсий GA4',
+    'compare_requires_both'         => 'Режим сравнения доступен только при включённых Яндекс.Метрике и Google Analytics 4.',
+    'health_desc_single'            => 'Сводная оценка по динамике трафика, отказам, вовлечённости и конверсиям.',
+    'prev_short'                    => 'Пред.',
+    'page_daily_chart_single'       => 'Просмотры по дням',
+    'top_goals_chart_single'        => 'Топ целей',
+    'no_goals_yet_single'           => 'Цели ещё не настроены. Создайте цель ниже.',
+    'enable_provider_short'         => 'Включён',
+    'tab_sync_single'               => 'Синхронизация и отчёты',
+    'grid_views_tooltip_single'     => 'Визиты: :visits | Отказы: :bounce%',
+    'section_title_yandex'          => 'Аналитика (Яндекс.Метрика)',
+    'section_title_google'          => 'Аналитика (GA4)',
 ];

@@ -19,8 +19,9 @@ php artisan admin:import analytics
 ## Features
 
 - **Pure-PHP API Sync (Zero Heavy SDKs):** Direct REST integration with Yandex Metrika Reporting/Management API v1 and Google Analytics Data API v1beta (RS256 JWT Service Account or OAuth2 Refresh Token)
-- **Interactive Dashboards & Unified Navigation:** Compact 6-KPI strip with inline SVG sparklines and `▲/▼` delta pills, smooth cubic-Bezier gradient SVG charts with live metric and previous-period toggles, searchable/sortable tables with share bars, New vs Returning donut, Site Health component breakdown, and hover Yandex Metrika tool links (Webvisor, Click Map, Scroll Map)
-- **Combined & Comparative Analytics:** View combined metrics (`smart`, `average`, `sum`, `primary_fallback`), side-by-side YM vs GA4 discrepancy matrices, coverage audit, Site Health Score (0–100), and automated insights
+- **Interactive Dashboards & Unified Navigation:** Compact 6-KPI strip with inline SVG sparklines and `▲/▼` delta pills, smooth cubic-Bezier gradient SVG charts with live metric and previous-period toggles, searchable/sortable tables with share bars, New vs Returning donut, Site Health component breakdown, and row-hover Yandex Metrika tool links (Webvisor, Click Map, Scroll Map)
+- **Adaptive Single-Provider Mode:** Automatically hides comparison tabs, YM/GA4 splits, strategy selectors, discrepancy metrics, and disabled-provider UI/columns/sync when only Yandex Metrika or only Google Analytics 4 is enabled, while rebalancing the Site Health score to 100 points across the remaining four factors
+- **Combined & Comparative Analytics:** When both providers are enabled, view combined metrics (`smart`, `average`, `sum`, `primary_fallback`), side-by-side YM vs GA4 discrepancy matrices, coverage audit, Site Health Score (0–100), and automated insights
 - **Content Correlation:** Map any Eloquent model (`Post`, `Product`, `Page`) via the smart auto-discovery wizard (recursive model scan, column chips, live URL pattern preview against synced traffic) to spot zero-traffic and high-bounce content with optional SEO badges from `laveroadmin/seo`
 - **Unified Traffic, Audience & Goals:** Localized channel/device/goal-category taxonomy across both providers, UTM campaigns, Yandex search phrases, geography, and unified conversion goals with Yandex goal & counter auto-loading
 - **Tracking Script Injection & Live Preview:** Auto-inject Yandex Metrika, GA4 `gtag.js`, and GTM snippets (or place `@analyticsScripts` / `@analyticsBody` manually) with live HTML code preview, admin/IP/path/DNT exclusions, and `window.LaveroAnalytics`
@@ -134,17 +135,6 @@ php artisan vendor:publish --tag=lavero-admin-analytics-migrations
 ## Documentation
 
 Full documentation is available at [docs/extensions/analytics.md](https://github.com/LaveroAdmin/docs/blob/master/extensions/analytics.md).
-
-## Publishing
-
-Publish extension resources safely for customization:
-
-```bash
-php artisan admin:publish analytics
-php artisan vendor:publish --tag=lavero-admin-analytics-views
-php artisan vendor:publish --tag=lavero-admin-analytics-lang
-php artisan vendor:publish --tag=lavero-admin-analytics-migrations
-```
 
 ## License
 

@@ -448,4 +448,23 @@ return [
     'health_comp_consistency'       => 'YM/GA sync',
     'top_goals_chart'               => 'Top Goals Comparison',
     'open_reports'                  => 'Open reports',
+
+    // Single-provider adaptive mode
+    'overview_desc_yandex'          => 'Site analytics metrics powered by Yandex Metrika',
+    'overview_desc_google'          => 'Site analytics metrics powered by Google Analytics 4',
+    'content_desc_yandex'           => 'Correlate Yandex Metrika performance directly with Eloquent site content',
+    'content_desc_google'           => 'Correlate Google Analytics 4 performance directly with Eloquent site content',
+    'goals_desc_yandex'             => 'Conversion goal tracking and performance for Yandex Metrika',
+    'goals_desc_google'             => 'Conversion event tracking and performance for Google Analytics 4',
+    'compare_requires_both'         => 'Comparison mode requires both Yandex Metrika and Google Analytics 4 to be enabled.',
+    'health_desc_single'            => 'Composite score based on traffic trend, bounce rate, engagement, and conversions.',
+    'prev_short'                    => 'Prev.',
+    'page_daily_chart_single'       => 'Daily Pageviews',
+    'top_goals_chart_single'        => 'Top Goals',
+    'no_goals_yet_single'           => 'No conversion goals configured yet. Create one below.',
+    'enable_provider_short'         => 'Enabled',
+    'tab_sync_single'               => 'Sync & Reports',
+    'grid_views_tooltip_single'     => 'Visits: :visits | Bounce: :bounce%',
+    'section_title_yandex'          => 'Analytics (Yandex Metrika)',
+    'section_title_google'          => 'Analytics (GA4)',
 ];

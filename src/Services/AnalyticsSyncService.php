@@ -99,6 +99,11 @@ class AnalyticsSyncService
         $dimensionLimit = max(20, min(1000, AnalyticsSetting::getInt('sync_dimension_limit', 200)));
 
         foreach ($targets as $target) {
+            if (!AnalyticsSetting::isProviderEnabled($target)) {
+                $details[$target] = ['status' => 'skipped', 'reason' => 'Disabled'];
+                continue;
+            }
+
             $client = $target === 'yandex' ? $this->yandex : $this->google;
             if (!$client->isConfigured()) {
                 $details[$target] = ['status' => 'skipped', 'reason' => 'Not configured'];

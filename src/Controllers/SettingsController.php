@@ -46,14 +46,21 @@ class SettingsController extends Controller
 
         $ymHasScript = ($settings['yandex_enabled'] ?? '0') === '1'
             && YandexMetrikaClient::extractCounterId((string) ($settings['yandex_counter_id'] ?? '')) !== '';
-        $ymStatus = $yandex->isConfigured() ? 'full' : ($ymHasScript ? 'script' : 'none');
+        $ymStatus = ($settings['yandex_enabled'] ?? '0') !== '1'
+            ? ($yandex->isConfigured() ? 'disabled' : 'none')
+            : ($yandex->isConfigured() ? 'full' : ($ymHasScript ? 'script' : 'none'));
 
         $gaHasScript = ($settings['google_enabled'] ?? '0') === '1'
             && (
                 preg_match('/^G-[A-Z0-9]+$/i', trim((string) ($settings['google_measurement_id'] ?? ''))) === 1
                 || preg_match('/^GTM-[A-Z0-9]+$/i', trim((string) ($settings['google_gtm_id'] ?? ''))) === 1
             );
-        $gaStatus = $google->isConfigured() ? 'full' : ($gaHasScript ? 'script' : 'none');
+        $gaStatus = ($settings['google_enabled'] ?? '0') !== '1'
+            ? ($google->isConfigured() ? 'disabled' : 'none')
+            : ($google->isConfigured() ? 'full' : ($gaHasScript ? 'script' : 'none'));
+        $ymActive = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaActive = AnalyticsSetting::isProviderEnabled('google');
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
         $gaServiceEmail = AnalyticsSetting::googleServiceAccountEmail();
 
         $logs = collect();
@@ -102,6 +109,9 @@ class SettingsController extends Controller
             $logs,
             $ymStatus,
             $gaStatus,
+            $ymActive,
+            $gaActive,
+            $bothEnabled,
             $gaServiceEmail,
             $lastSync,
             $dbStats,
@@ -119,6 +129,9 @@ class SettingsController extends Controller
                 'logs'                   => $logs,
                 'ymStatus'               => $ymStatus,
                 'gaStatus'               => $gaStatus,
+                'ymActive'               => $ymActive,
+                'gaActive'               => $gaActive,
+                'bothEnabled'            => $bothEnabled,
                 'gaServiceEmail'         => $gaServiceEmail,
                 'lastSync'               => $lastSync,
                 'dbStats'                => $dbStats,
@@ -270,6 +283,7 @@ class SettingsController extends Controller
         $googleClient = app(GoogleAnalyticsClient::class);
         $googleClient->clearCache();
         AnalyticsSetting::setMany($values, $clearSecrets);
+        \LaveroAdmin\Admin\Analytics\Analytics::syncCompareMenuItem();
         $googleClient->clearCache();
 
         if ($request->input('after_save') === 'sync') {

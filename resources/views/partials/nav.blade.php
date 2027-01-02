@@ -1,8 +1,13 @@
 @php
     $activeNav = $active ?? 'overview';
+    $bothEnabled = \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::hasBothProviders();
     $navItems = [
-        'overview'    => ['label' => trans('lavero-admin-analytics::analytics.menu_overview'), 'icon' => 'icon-tachometer-alt', 'url' => route('analytics.overview')],
-        'compare'     => ['label' => trans('lavero-admin-analytics::analytics.menu_compare'), 'icon' => 'icon-balance-scale', 'url' => route('analytics.compare')],
+        'overview' => ['label' => trans('lavero-admin-analytics::analytics.menu_overview'), 'icon' => 'icon-tachometer-alt', 'url' => route('analytics.overview')],
+    ];
+    if ($bothEnabled) {
+        $navItems['compare'] = ['label' => trans('lavero-admin-analytics::analytics.menu_compare'), 'icon' => 'icon-balance-scale', 'url' => route('analytics.compare')];
+    }
+    $navItems += [
         'content'     => ['label' => trans('lavero-admin-analytics::analytics.menu_content'), 'icon' => 'icon-file-alt', 'url' => route('analytics.content')],
         'audience'    => ['label' => trans('lavero-admin-analytics::analytics.menu_audience'), 'icon' => 'icon-users', 'url' => route('analytics.audience')],
         'goals'       => ['label' => trans('lavero-admin-analytics::analytics.menu_goals'), 'icon' => 'icon-bullseye', 'url' => route('analytics.goals.index')],

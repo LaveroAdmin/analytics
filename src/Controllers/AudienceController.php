@@ -35,6 +35,9 @@ class AudienceController extends Controller
         $tab = in_array((string) $request->query('tab', 'sources'), ['sources', 'devices', 'geo', 'search'], true)
             ? (string) $request->query('tab', 'sources')
             : 'sources';
+        if ($tab === 'search' && !AnalyticsSetting::isProviderEnabled('yandex')) {
+            $tab = 'sources';
+        }
 
         $data = $metrics->getAudienceData($period['from'], $period['to'], $mode, $strategy);
 
@@ -75,26 +78,43 @@ class AudienceController extends Controller
         $rows = $data[$dim] ?? [];
 
         $filename = "analytics-{$dim}-{$period['from']}-{$period['to']}.csv";
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
 
-        return response()->streamDownload(static function () use ($rows): void {
+        return response()->streamDownload(static function () use ($rows, $bothEnabled): void {
             $out = fopen('php://output', 'w');
             if ($out === false) {
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['label', 'visits', 'share_pct', 'ym_visits', 'ga_visits', 'bounce_rate', 'avg_duration', 'conversions', 'revenue']);
+            if ($bothEnabled) {
+                fputcsv($out, ['label', 'visits', 'share_pct', 'ym_visits', 'ga_visits', 'bounce_rate', 'avg_duration', 'conversions', 'revenue']);
+            } else {
+                fputcsv($out, ['label', 'visits', 'share_pct', 'bounce_rate', 'avg_duration', 'conversions', 'revenue']);
+            }
             foreach ($rows as $row) {
-                fputcsv($out, [
-                    $row['label'],
-                    $row['visits'],
-                    $row['share'],
-                    $row['ym_visits'],
-                    $row['ga_visits'],
-                    $row['bounce_rate'],
-                    $row['avg_duration'],
-                    $row['conversions'],
-                    $row['revenue'],
-                ]);
+                if ($bothEnabled) {
+                    fputcsv($out, [
+                        $row['label'],
+                        $row['visits'],
+                        $row['share'],
+                        $row['ym_visits'],
+                        $row['ga_visits'],
+                        $row['bounce_rate'],
+                        $row['avg_duration'],
+                        $row['conversions'],
+                        $row['revenue'],
+                    ]);
+                } else {
+                    fputcsv($out, [
+                        $row['label'],
+                        $row['visits'],
+                        $row['share'],
+                        $row['bounce_rate'],
+                        $row['avg_duration'],
+                        $row['conversions'],
+                        $row['revenue'],
+                    ]);
+                }
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);

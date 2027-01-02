@@ -591,7 +591,7 @@ class GoogleAnalyticsClient
      */
     public function fetchRealtime(): array
     {
-        if (!$this->isConfigured()) {
+        if (!AnalyticsSetting::isProviderEnabled('google') || !$this->isConfigured()) {
             return [
                 'available'    => false,
                 'active_users' => 0,

@@ -2,10 +2,15 @@
 @include('lavero-admin-analytics::partials.nav', ['active' => 'audience'])
 
 @php
+    use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
     use LaveroAdmin\Admin\Analytics\Support\AnalyticsUi;
 
-    $renderTableCard = static function (array $rows, string $title, string $icon, string $exportDim, string $colClass = 'col-12 col-xl-6') use ($data): string {
+    $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+    $bothEnabled = AnalyticsSetting::hasBothProviders();
+
+    $renderTableCard = static function (array $rows, string $title, string $icon, string $exportDim, string $colClass = 'col-12 col-xl-6') use ($data, $bothEnabled): string {
         $tblId = 'anl-aud-' . $exportDim;
+        $showSplit = $bothEnabled && $exportDim !== 'search_phrases';
         $exportUrl = route('analytics.audience.export', array_merge(request()->all(), ['dimension' => $exportDim]));
         $searchPh = e(trans('lavero-admin-analytics::analytics.search_table_placeholder'));
 
@@ -26,7 +31,9 @@
             $html .= '<th data-anl-sort="text">' . e(trans('lavero-admin-analytics::analytics.dimension_name')) . '</th>';
             $html .= '<th class="text-end" data-anl-sort="num">' . e(trans('lavero-admin-analytics::analytics.kpi_visits')) . '</th>';
             $html .= '<th style="min-width:95px;" data-anl-sort="num">' . e(trans('lavero-admin-analytics::analytics.share')) . '</th>';
-            $html .= '<th class="text-end" data-anl-sort="num">YM / GA</th>';
+            if ($showSplit) {
+                $html .= '<th class="text-end" data-anl-sort="num">YM / GA</th>';
+            }
             $html .= '<th class="text-end" data-anl-sort="num">' . e(trans('lavero-admin-analytics::analytics.kpi_bounce_rate')) . '</th>';
             $html .= '<th class="text-end" data-anl-sort="num">' . e(trans('lavero-admin-analytics::analytics.kpi_duration')) . '</th>';
             $html .= '</tr></thead><tbody>';
@@ -37,7 +44,9 @@
                 $html .= '<td class="fw-medium">' . e($row['label']) . '</td>';
                 $html .= '<td class="text-end fw-semibold tabular-nums" data-anl-val="' . (int) $row['visits'] . '">' . e(AnalyticsUi::formatInt($row['visits'])) . '</td>';
                 $html .= '<td class="tabular-nums" data-anl-val="' . $share . '"><div class="small text-muted mb-1">' . e(AnalyticsUi::formatPercent($share)) . '</div>' . AnalyticsUi::barTrack($share, '#10B981') . '</td>';
-                $html .= '<td class="text-end small text-muted text-nowrap tabular-nums" data-anl-val="' . (int) $row['ym_visits'] . '"><span style="color:#FC3F1D;">' . e(AnalyticsUi::formatInt($row['ym_visits'])) . '</span> / <span style="color:#4285F4;">' . e(AnalyticsUi::formatInt($row['ga_visits'])) . '</span></td>';
+                if ($showSplit) {
+                    $html .= '<td class="text-end small text-muted text-nowrap tabular-nums" data-anl-val="' . (int) $row['ym_visits'] . '"><span style="color:#FC3F1D;">' . e(AnalyticsUi::formatInt($row['ym_visits'])) . '</span> / <span style="color:#4285F4;">' . e(AnalyticsUi::formatInt($row['ga_visits'])) . '</span></td>';
+                }
                 $html .= '<td class="text-end tabular-nums" data-anl-val="' . (float) $row['bounce_rate'] . '">' . e(AnalyticsUi::formatPercent($row['bounce_rate'])) . '</td>';
                 $html .= '<td class="text-end text-muted tabular-nums" data-anl-val="' . (float) $row['avg_duration'] . '">' . e(AnalyticsUi::formatDuration($row['avg_duration'])) . '</td>';
                 $html .= '</tr>';
@@ -114,11 +123,13 @@
                 <i class="icon-globe me-1"></i>{{ trans('lavero-admin-analytics::analytics.tab_geo') }}
             </a>
         </li>
-        <li class="nav-item">
-            <a class="nav-link {{ $tab === 'search' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['tab' => 'search'])) }}">
-                <i class="icon-search me-1"></i>{{ trans('lavero-admin-analytics::analytics.tab_search') }}
-            </a>
-        </li>
+        @if($ymEnabled)
+            <li class="nav-item">
+                <a class="nav-link {{ $tab === 'search' ? 'active' : '' }}" href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['tab' => 'search'])) }}">
+                    <i class="icon-search me-1"></i>{{ trans('lavero-admin-analytics::analytics.tab_search') }}
+                </a>
+            </li>
+        @endif
     </ul>
 
     @if($tab === 'sources')

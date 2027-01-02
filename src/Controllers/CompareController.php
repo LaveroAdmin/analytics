@@ -2,6 +2,7 @@
 
 namespace LaveroAdmin\Admin\Analytics\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
@@ -21,10 +22,16 @@ class CompareController extends Controller
      * @param Request                $request Current HTTP request.
      * @param CombinedMetricsService $metrics Combined metrics service.
      *
-     * @return Content
+     * @return Content|RedirectResponse
      */
-    public function index(Request $request, CombinedMetricsService $metrics): Content
+    public function index(Request $request, CombinedMetricsService $metrics): Content|RedirectResponse
     {
+        if (!AnalyticsSetting::hasBothProviders()) {
+            admin_toastr(trans('lavero-admin-analytics::analytics.compare_requires_both'), 'info');
+
+            return redirect()->route('analytics.overview');
+        }
+
         $period = $metrics->resolvePeriod(
             $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),
@@ -48,10 +55,16 @@ class CompareController extends Controller
      * @param Request                $request Current HTTP request.
      * @param CombinedMetricsService $metrics Combined metrics service.
      *
-     * @return StreamedResponse
+     * @return StreamedResponse|RedirectResponse
      */
-    public function exportCsv(Request $request, CombinedMetricsService $metrics): StreamedResponse
+    public function exportCsv(Request $request, CombinedMetricsService $metrics): StreamedResponse|RedirectResponse
     {
+        if (!AnalyticsSetting::hasBothProviders()) {
+            admin_toastr(trans('lavero-admin-analytics::analytics.compare_requires_both'), 'info');
+
+            return redirect()->route('analytics.overview');
+        }
+
         $period = $metrics->resolvePeriod(
             $request->query('preset', AnalyticsSetting::getInt('default_period', 30)),
             $request->query('from'),

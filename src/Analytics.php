@@ -5,6 +5,7 @@ namespace LaveroAdmin\Admin\Analytics;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Router;
 use LaveroAdmin\Admin\Admin;
+use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
 use LaveroAdmin\Admin\Analytics\Services\CombinedMetricsService;
 use LaveroAdmin\Admin\Analytics\Services\ContentCorrelationService;
 use LaveroAdmin\Admin\Extension;
@@ -99,11 +100,16 @@ class Analytics extends Extension
             $conv = (int) $stats['conversions'];
             $deepDiveUrl = route('analytics.content.page', ['path' => $stats['path'], 'preset' => $days]);
 
-            $title = trans('lavero-admin-analytics::analytics.grid_views_tooltip', [
-                'ym'     => $ym,
-                'ga'     => $ga,
-                'bounce' => $stats['bounce_rate'],
-            ]);
+            $title = AnalyticsSetting::hasBothProviders()
+                ? trans('lavero-admin-analytics::analytics.grid_views_tooltip', [
+                    'ym'     => $ym,
+                    'ga'     => $ga,
+                    'bounce' => $stats['bounce_rate'],
+                ])
+                : trans('lavero-admin-analytics::analytics.grid_views_tooltip_single', [
+                    'visits' => (int) $stats['visits'],
+                    'bounce' => $stats['bounce_rate'],
+                ]);
             $badgeClass = $pv === 0 ? 'anl-badge-neutral' : 'anl-badge-up';
 
             $html = '<a href="' . e($deepDiveUrl) . '" class="text-decoration-none d-inline-flex align-items-center gap-1" title="' . e($title) . '">';
@@ -130,7 +136,19 @@ class Analytics extends Extension
      */
     public static function attachShow(Show $show, ?string $label = null, int $days = 30): Show
     {
-        $show->field('__lavero_analytics_detail', $label ?? trans('lavero-admin-analytics::analytics.section_title'))
+        if ($label === null) {
+            if (AnalyticsSetting::hasBothProviders()) {
+                $label = trans('lavero-admin-analytics::analytics.section_title');
+            } elseif (AnalyticsSetting::isProviderEnabled('yandex')) {
+                $label = trans('lavero-admin-analytics::analytics.section_title_yandex');
+            } elseif (AnalyticsSetting::isProviderEnabled('google')) {
+                $label = trans('lavero-admin-analytics::analytics.section_title_google');
+            } else {
+                $label = trans('lavero-admin-analytics::analytics.menu_parent');
+            }
+        }
+
+        $show->field('__lavero_analytics_detail', $label)
             ->analytics($days);
 
         return $show;
@@ -239,6 +257,46 @@ class Analytics extends Extension
     }
 
     /**
+     * Synchronize the `analytics/compare` sidebar menu item with the enabled providers state.
+     *
+     * @return void
+     */
+    public static function syncCompareMenuItem(): void
+    {
+        try {
+            $menuModel = config('admin.database.menu_model', \LaveroAdmin\Admin\Auth\Database\Menu::class);
+            if (!class_exists($menuModel)) {
+                return;
+            }
+
+            if (AnalyticsSetting::hasBothProviders()) {
+                $exists = $menuModel::where('uri', 'analytics/compare')->exists();
+                if (!$exists) {
+                    $overview = $menuModel::where('uri', 'analytics')->first();
+                    if ($overview) {
+                        $translated = trans('lavero-admin-analytics::analytics.menu_compare');
+                        $title = $translated !== 'lavero-admin-analytics::analytics.menu_compare' ? $translated : 'YM vs GA Compare';
+                        $menuModel::create([
+                            'parent_id' => $overview->parent_id,
+                            'order'     => ((int) $overview->order) + 1,
+                            'title'     => $title,
+                            'icon'      => 'icon-balance-scale',
+                            'uri'       => 'analytics/compare',
+                        ]);
+                    }
+                }
+            } else {
+                $menuModel::where('uri', 'analytics/compare')->delete();
+            }
+
+            if (method_exists($menuModel, 'flushCache')) {
+                $menuModel::flushCache();
+            }
+        } catch (\Throwable) {
+        }
+    }
+
+    /**
      * Import Analytics sidebar menu items and admin permission.
      *
      * @return void
@@ -256,14 +314,18 @@ class Analytics extends Extension
         $parentTitle = $t('menu_parent', 'Analytics');
         $items = [
             ['title' => $t('menu_overview', 'Overview'), 'uri' => 'analytics', 'icon' => 'icon-tachometer-alt'],
-            ['title' => $t('menu_compare', 'YM vs GA Compare'), 'uri' => 'analytics/compare', 'icon' => 'icon-balance-scale'],
+        ];
+        if (AnalyticsSetting::hasBothProviders()) {
+            $items[] = ['title' => $t('menu_compare', 'YM vs GA Compare'), 'uri' => 'analytics/compare', 'icon' => 'icon-balance-scale'];
+        }
+        $items = array_merge($items, [
             ['title' => $t('menu_content', 'Content Analytics'), 'uri' => 'analytics/content', 'icon' => 'icon-file-alt'],
             ['title' => $t('menu_audience', 'Traffic & Audience'), 'uri' => 'analytics/audience', 'icon' => 'icon-users'],
             ['title' => $t('menu_goals', 'Goals & Conversions'), 'uri' => 'analytics/goals', 'icon' => 'icon-bullseye'],
             ['title' => $t('menu_sources', 'Content Sources'), 'uri' => 'analytics/sources', 'icon' => 'icon-layer-group'],
             ['title' => $t('menu_annotations', 'Annotations'), 'uri' => 'analytics/annotations', 'icon' => 'icon-flag'],
             ['title' => $t('menu_settings', 'Settings & Sync'), 'uri' => 'analytics/settings', 'icon' => 'icon-cog'],
-        ];
+        ]);
 
         if (class_exists($menuModel)) {
             $parent = $menuModel::where('uri', '')->whereIn('title', ['Analytics', 'Аналитика', $parentTitle])->first();
@@ -305,6 +367,8 @@ class Analytics extends Extension
             ], $items);
             parent::createMenu($parentTitle, '', 'icon-chart-line', 0, $legacy);
         }
+
+        static::syncCompareMenuItem();
 
         parent::createPermission('Analytics Manager', 'ext.analytics', 'analytics*');
     }

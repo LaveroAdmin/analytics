@@ -49,9 +49,18 @@ class GoalController extends AdminController
         $mode = $metrics->resolveMode($request->query('mode', 'combined'));
         $report = $metrics->getGoalsReport($period['from'], $period['to'], $mode);
 
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
+        $descKey = 'goals_desc';
+        if ($ymEnabled && !$gaEnabled) {
+            $descKey = 'goals_desc_yandex';
+        } elseif ($gaEnabled && !$ymEnabled) {
+            $descKey = 'goals_desc_google';
+        }
+
         return $content
             ->title($this->title())
-            ->description(trans('lavero-admin-analytics::analytics.goals_desc'))
+            ->description(trans('lavero-admin-analytics::analytics.' . $descKey))
             ->row(view('lavero-admin-analytics::goals', ['report' => $report])->render())
             ->body($this->grid());
     }
@@ -89,17 +98,24 @@ class GoalController extends AdminController
         $grid = new Grid(new AnalyticsGoal());
         $grid->model()->orderBy('name');
 
-        $grid->tools(static function (Grid\Tools $tools): void {
-            $importUrl = route('analytics.goals.import-yandex');
-            $csrf = csrf_field();
-            $label = e(trans('lavero-admin-analytics::analytics.import_ym_goals_btn'));
-            $tools->append(
-                '<form method="POST" action="' . e($importUrl) . '" class="d-inline-block ms-2">'
-                . $csrf
-                . '<button type="submit" class="btn btn-sm btn-outline-primary"><i class="icon-sync me-1"></i>' . $label . '</button>'
-                . '</form>'
-            );
-        });
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
+        $showYm = $ymEnabled || !$gaEnabled;
+        $showGa = $gaEnabled || !$ymEnabled;
+
+        if ($ymEnabled) {
+            $grid->tools(static function (Grid\Tools $tools): void {
+                $importUrl = route('analytics.goals.import-yandex');
+                $csrf = csrf_field();
+                $label = e(trans('lavero-admin-analytics::analytics.import_ym_goals_btn'));
+                $tools->append(
+                    '<form method="POST" action="' . e($importUrl) . '" class="d-inline-block ms-2">'
+                    . $csrf
+                    . '<button type="submit" class="btn btn-sm btn-outline-primary"><i class="icon-sync me-1"></i>' . $label . '</button>'
+                    . '</form>'
+                );
+            });
+        }
 
         $grid->column('id', 'ID')->sortable();
         $grid->column('name', trans('lavero-admin-analytics::analytics.goal_name'))->sortable();
@@ -107,12 +123,16 @@ class GoalController extends AdminController
             ->display(fn ($v) => $v !== null && $v !== '' ? '<code class="la-code">' . e((string) $v) . '</code>' : '—');
         $grid->column('category', trans('lavero-admin-analytics::analytics.category'))
             ->display(fn ($v) => $v ? '<span class="badge anl-badge-neutral">' . e(AnalyticsDimensionMetric::translateGoalCategory((string) $v)) . '</span>' : '—');
-        $grid->column('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'))
-            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
-        $grid->column('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'))
-            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
-        $grid->column('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'))
-            ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
+        if ($showYm) {
+            $grid->column('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'))
+                ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
+            $grid->column('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'))
+                ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
+        }
+        if ($showGa) {
+            $grid->column('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'))
+                ->display(fn ($v) => $v ? '<code class="la-code">' . e($v) . '</code>' : '—');
+        }
         $grid->column('default_value', trans('lavero-admin-analytics::analytics.goal_value'));
         $grid->column('is_active', trans('lavero-admin-analytics::analytics.status'))->switch();
 
@@ -128,13 +148,22 @@ class GoalController extends AdminController
      */
     protected function detail($id): Show
     {
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
+        $showYm = $ymEnabled || !$gaEnabled;
+        $showGa = $gaEnabled || !$ymEnabled;
+
         $show = new Show(AnalyticsGoal::findOrFail($id));
         $show->field('id', 'ID');
         $show->field('name', trans('lavero-admin-analytics::analytics.goal_name'));
         $show->field('slug', trans('lavero-admin-analytics::analytics.goal_slug'));
-        $show->field('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'));
-        $show->field('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'));
-        $show->field('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'));
+        if ($showYm) {
+            $show->field('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'));
+            $show->field('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'));
+        }
+        if ($showGa) {
+            $show->field('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'));
+        }
         $show->field('default_value', trans('lavero-admin-analytics::analytics.goal_value'));
         $show->field('category', trans('lavero-admin-analytics::analytics.category'))
             ->as(fn ($v) => AnalyticsDimensionMetric::translateGoalCategory((string) $v));
@@ -152,18 +181,27 @@ class GoalController extends AdminController
      */
     protected function form(): Form
     {
+        $ymEnabled = AnalyticsSetting::isProviderEnabled('yandex');
+        $gaEnabled = AnalyticsSetting::isProviderEnabled('google');
+        $showYm = $ymEnabled || !$gaEnabled;
+        $showGa = $gaEnabled || !$ymEnabled;
+
         $form = new Form(new AnalyticsGoal());
 
         $form->text('name', trans('lavero-admin-analytics::analytics.goal_name'))->required();
         $form->text('slug', trans('lavero-admin-analytics::analytics.goal_slug'))
             ->rules('required|alpha_dash|max:80')
             ->help(trans('lavero-admin-analytics::analytics.goal_slug_help'));
-        $form->text('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'))
-            ->help(trans('lavero-admin-analytics::analytics.goal_ym_id_help'));
-        $form->text('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'))
-            ->help(trans('lavero-admin-analytics::analytics.goal_ym_target_help'));
-        $form->text('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'))
-            ->help(trans('lavero-admin-analytics::analytics.goal_ga4_help'));
+        if ($showYm) {
+            $form->text('yandex_goal_id', trans('lavero-admin-analytics::analytics.col_ym_goal_id'))
+                ->help(trans('lavero-admin-analytics::analytics.goal_ym_id_help'));
+            $form->text('yandex_goal_target', trans('lavero-admin-analytics::analytics.col_ym_target'))
+                ->help(trans('lavero-admin-analytics::analytics.goal_ym_target_help'));
+        }
+        if ($showGa) {
+            $form->text('ga4_event_name', trans('lavero-admin-analytics::analytics.col_ga4_event'))
+                ->help(trans('lavero-admin-analytics::analytics.goal_ga4_help'));
+        }
         $form->decimal('default_value', trans('lavero-admin-analytics::analytics.goal_value'))->default(0);
         $form->text('category', trans('lavero-admin-analytics::analytics.category'));
         $form->textarea('description', trans('lavero-admin-analytics::analytics.description'));

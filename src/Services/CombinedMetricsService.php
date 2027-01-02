@@ -106,6 +106,11 @@ class CombinedMetricsService
      */
     public function resolveMode(?string $mode = null): string
     {
+        $single = AnalyticsSetting::singleEnabledProvider();
+        if ($single !== null) {
+            return $single;
+        }
+
         return in_array((string) $mode, self::MODES, true) ? (string) $mode : 'combined';
     }
 
@@ -288,36 +293,68 @@ class CombinedMetricsService
     {
         $visits = (int) ($kpis['visits'] ?? 0);
         if ($visits === 0) {
-            return ['score' => 0, 'grade' => 'none', 'components' => []];
+            return ['score' => 0, 'grade' => 'none', 'components' => [], 'max_components' => []];
         }
 
-        // 1. Traffic trend (0-25)
         $visitPct = (float) ($deltas['visits']['pct'] ?? 0);
-        $trendScore = max(5, min(25, (int) round(15 + ($visitPct * 0.25))));
-
-        // 2. Engagement / Bounce quality (0-25)
         $bounce = (float) ($kpis['bounce_rate'] ?? 50);
-        $bounceScore = max(0, min(25, (int) round((100 - $bounce) * 0.30)));
-
-        // 3. Session depth & duration (0-20)
         $duration = (float) ($kpis['avg_duration'] ?? 0);
         $depth = (float) ($kpis['page_depth'] ?? 1);
-        $engScore = min(12, (int) round(($duration / 180) * 12)) + min(8, (int) round(($depth / 3.5) * 8));
-
-        // 4. Conversion activity (0-15)
         $cr = (float) ($kpis['conversion_rate'] ?? 0);
-        $convScore = (int) ($kpis['conversions'] ?? 0) > 0
-            ? min(15, max(5, (int) round($cr * 3.5)))
-            : 4;
 
-        // 5. Tracking consistency between YM & GA (0-15)
         if ($hasBoth) {
+            // 1. Traffic trend (0-25)
+            $trendScore = max(5, min(25, (int) round(15 + ($visitPct * 0.25))));
+            // 2. Engagement / Bounce quality (0-25)
+            $bounceScore = max(0, min(25, (int) round((100 - $bounce) * 0.30)));
+            // 3. Session depth & duration (0-20)
+            $engScore = min(12, (int) round(($duration / 180) * 12)) + min(8, (int) round(($depth / 3.5) * 8));
+            // 4. Conversion activity (0-15)
+            $convScore = (int) ($kpis['conversions'] ?? 0) > 0
+                ? min(15, max(5, (int) round($cr * 3.5)))
+                : 4;
+            // 5. Tracking consistency between YM & GA (0-15)
             $syncScore = max(3, min(15, (int) round(15 - ($discrepancy * 0.25))));
+
+            $components = [
+                'trend'       => $trendScore,
+                'bounce'      => $bounceScore,
+                'engagement'  => $engScore,
+                'conversions' => $convScore,
+                'consistency' => $syncScore,
+            ];
+            $maxComponents = [
+                'trend'       => 25,
+                'bounce'      => 25,
+                'engagement'  => 20,
+                'conversions' => 15,
+                'consistency' => 15,
+            ];
+            $total = max(0, min(100, $trendScore + $bounceScore + $engScore + $convScore + $syncScore));
         } else {
-            $syncScore = 9;
+            // Single-provider weights summing to 100 without cross-provider consistency.
+            $trendScore = max(6, min(30, (int) round(18 + ($visitPct * 0.30))));
+            $bounceScore = max(0, min(30, (int) round((100 - $bounce) * 0.36)));
+            $engScore = min(15, (int) round(($duration / 180) * 15)) + min(10, (int) round(($depth / 3.5) * 10));
+            $convScore = (int) ($kpis['conversions'] ?? 0) > 0
+                ? min(15, max(5, (int) round($cr * 3.5)))
+                : 4;
+
+            $components = [
+                'trend'       => $trendScore,
+                'bounce'      => $bounceScore,
+                'engagement'  => $engScore,
+                'conversions' => $convScore,
+            ];
+            $maxComponents = [
+                'trend'       => 30,
+                'bounce'      => 30,
+                'engagement'  => 25,
+                'conversions' => 15,
+            ];
+            $total = max(0, min(100, $trendScore + $bounceScore + $engScore + $convScore));
         }
 
-        $total = max(0, min(100, $trendScore + $bounceScore + $engScore + $convScore + $syncScore));
         $grade = match (true) {
             $total >= 80 => 'excellent',
             $total >= 60 => 'good',
@@ -326,15 +363,10 @@ class CombinedMetricsService
         };
 
         return [
-            'score'      => $total,
-            'grade'      => $grade,
-            'components' => [
-                'trend'       => $trendScore,
-                'bounce'      => $bounceScore,
-                'engagement'  => $engScore,
-                'conversions' => $convScore,
-                'consistency' => $syncScore,
-            ],
+            'score'          => $total,
+            'grade'          => $grade,
+            'components'     => $components,
+            'max_components' => $maxComponents,
         ];
     }
 
@@ -442,13 +474,16 @@ class CombinedMetricsService
         $returningUsers = max(0, $totalUsers - $newUsers);
         $newPct = $totalUsers > 0 ? round(($newUsers / $totalUsers) * 100, 1) : 0.0;
 
-        $hasYm = ($ymTotals['visits'] ?? 0) > 0 || ($ymTotals['pageviews'] ?? 0) > 0;
-        $hasGa = ($gaTotals['visits'] ?? 0) > 0 || ($gaTotals['pageviews'] ?? 0) > 0;
-        $discrepancy = ($hasYm && $hasGa)
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
+        $hasYm = AnalyticsSetting::isProviderEnabled('yandex')
+            && (($ymTotals['visits'] ?? 0) > 0 || ($ymTotals['pageviews'] ?? 0) > 0);
+        $hasGa = AnalyticsSetting::isProviderEnabled('google')
+            && (($gaTotals['visits'] ?? 0) > 0 || ($gaTotals['pageviews'] ?? 0) > 0);
+        $discrepancy = ($bothEnabled && $hasYm && $hasGa)
             ? self::discrepancyPercent($ymTotals['visits'] ?? 0, $gaTotals['visits'] ?? 0)
             : 0.0;
 
-        $health = self::calculateHealthScore($activeCurrent, $deltas, $discrepancy, $hasYm && $hasGa);
+        $health = self::calculateHealthScore($activeCurrent, $deltas, $discrepancy, $bothEnabled && $hasYm && $hasGa);
 
         $discrepancyThreshold = max(5.0, min(100.0, (float) AnalyticsSetting::getInt('discrepancy_threshold', 20)));
         $highBounceThreshold = max(20.0, min(100.0, (float) AnalyticsSetting::getInt('high_bounce_threshold', 65)));
@@ -457,7 +492,7 @@ class CombinedMetricsService
         $channels = $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_CHANNEL, $mode, $strategy, 8);
         $devices = $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_DEVICE, $mode, $strategy, 6);
         $annotations = $this->getAnnotations($period['from'], $period['to']);
-        $insights = $this->buildInsights($activeCurrent, $deltas, $ymTotals, $gaTotals, $hasYm, $hasGa, $discrepancy, $topPages, $devices, $discrepancyThreshold, $highBounceThreshold);
+        $insights = $this->buildInsights($activeCurrent, $deltas, $ymTotals, $gaTotals, $hasYm, $hasGa, $discrepancy, $topPages, $devices, $discrepancyThreshold, $highBounceThreshold, $bothEnabled);
         $lastSync = $this->getLastSync();
 
         return [
@@ -644,7 +679,9 @@ class CombinedMetricsService
             'channels'       => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_CHANNEL, $mode, $strategy, 15),
             'sources'        => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_SOURCE, $mode, $strategy, 25),
             'utm_campaigns'  => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_UTM_CAMPAIGN, $mode, $strategy, 25),
-            'search_phrases' => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_SEARCH_PHRASE, 'yandex', $strategy, 30),
+            'search_phrases' => AnalyticsSetting::isProviderEnabled('yandex')
+                ? $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_SEARCH_PHRASE, 'yandex', $strategy, 30)
+                : [],
             'devices'        => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_DEVICE, $mode, $strategy, 10),
             'browsers'       => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_BROWSER, $mode, $strategy, 15),
             'os'             => $this->getCombinedDimension($period['from'], $period['to'], AnalyticsDimensionMetric::TYPE_OS, $mode, $strategy, 15),
@@ -680,9 +717,13 @@ class CombinedMetricsService
         $ymGoals = [];
         $gaEvents = [];
 
-        if ($this->tableExists((new AnalyticsDimensionMetric())->getTable())) {
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+
+        if (!empty($enabledProviders) && $this->tableExists((new AnalyticsDimensionMetric())->getTable())) {
             $rows = AnalyticsDimensionMetric::query()
                 ->ofType(AnalyticsDimensionMetric::TYPE_GOAL)
+                ->whereIn('provider', $enabledProviders)
                 ->forPeriod($period['from'], $period['to'])
                 ->get();
 
@@ -736,7 +777,7 @@ class CombinedMetricsService
                 'combined'        => $comb,
                 'conversion_rate' => $totalVisits > 0 ? round(($comb / $totalVisits) * 100, 2) : 0.0,
                 'revenue'         => round($estValue, 2),
-                'discrepancy'     => ($ymCount > 0 && $gaCount > 0) ? self::discrepancyPercent($ymCount, $gaCount) : 0.0,
+                'discrepancy'     => ($bothEnabled && $ymCount > 0 && $gaCount > 0) ? self::discrepancyPercent($ymCount, $gaCount) : 0.0,
             ];
         }
 
@@ -767,12 +808,15 @@ class CombinedMetricsService
      */
     public function getTopPages(string $from, string $to, string $mode = 'combined', string $strategy = 'smart', int $limit = 15): array
     {
-        if (!$this->tableExists((new AnalyticsPageMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (empty($enabledProviders) || !$this->tableExists((new AnalyticsPageMetric())->getTable())) {
             return [];
         }
 
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
         $primary = AnalyticsSetting::getValue('primary_provider', 'yandex');
         $rows = AnalyticsPageMetric::query()
+            ->whereIn('provider', $enabledProviders)
             ->forPeriod($from, $to)
             ->get();
 
@@ -834,7 +878,7 @@ class CombinedMetricsService
                 'ga_pageviews' => (int) $ga['pageviews'],
                 'ym_visits'    => (int) $ym['visits'],
                 'ga_visits'    => (int) $ga['visits'],
-                'discrepancy'  => ($ym['pageviews'] > 0 && $ga['pageviews'] > 0)
+                'discrepancy'  => ($bothEnabled && $ym['pageviews'] > 0 && $ga['pageviews'] > 0)
                     ? self::discrepancyPercent($ym['pageviews'], $ga['pageviews'])
                     : 0.0,
             ];
@@ -865,13 +909,16 @@ class CombinedMetricsService
         string $strategy = 'smart',
         int $limit = 15
     ): array {
-        if (!$this->tableExists((new AnalyticsDimensionMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (empty($enabledProviders) || !$this->tableExists((new AnalyticsDimensionMetric())->getTable())) {
             return [];
         }
 
+        $bothEnabled = AnalyticsSetting::hasBothProviders();
         $primary = AnalyticsSetting::getValue('primary_provider', 'yandex');
         $rows = AnalyticsDimensionMetric::query()
             ->ofType($dimensionType)
+            ->whereIn('provider', $enabledProviders)
             ->forPeriod($from, $to)
             ->get();
 
@@ -926,7 +973,7 @@ class CombinedMetricsService
                 'revenue'      => (float) $active['revenue'],
                 'ym_visits'    => (int) $ym['visits'],
                 'ga_visits'    => (int) $ga['visits'],
-                'discrepancy'  => ($ym['visits'] > 0 && $ga['visits'] > 0)
+                'discrepancy'  => ($bothEnabled && $ym['visits'] > 0 && $ga['visits'] > 0)
                     ? self::discrepancyPercent($ym['visits'], $ga['visits'])
                     : 0.0,
             ];
@@ -1036,7 +1083,8 @@ class CombinedMetricsService
         array $topPages,
         array $devices,
         float $discrepancyThreshold = 20.0,
-        float $highBounceThreshold = 65.0
+        float $highBounceThreshold = 65.0,
+        bool $bothEnabled = true
     ): array {
         $insights = [];
 
@@ -1044,7 +1092,7 @@ class CombinedMetricsService
             return $insights;
         }
 
-        if ($hasYm && $hasGa && $discrepancy >= $discrepancyThreshold) {
+        if ($bothEnabled && $hasYm && $hasGa && $discrepancy >= $discrepancyThreshold) {
             $insights[] = [
                 'type'    => 'warning',
                 'icon'    => 'icon-balance-scale',
@@ -1115,7 +1163,7 @@ class CombinedMetricsService
             ];
         }
 
-        if (($hasYm xor $hasGa)) {
+        if ($bothEnabled && ($hasYm xor $hasGa)) {
             $insights[] = [
                 'type'    => 'info',
                 'icon'    => 'icon-plug',
@@ -1141,11 +1189,13 @@ class CombinedMetricsService
     protected function loadDailyMap(string $from, string $to): array
     {
         $map = ['yandex' => [], 'google' => []];
-        if (!$this->tableExists((new AnalyticsDailyMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (empty($enabledProviders) || !$this->tableExists((new AnalyticsDailyMetric())->getTable())) {
             return $map;
         }
 
         $rows = AnalyticsDailyMetric::query()
+            ->whereIn('provider', $enabledProviders)
             ->forPeriod($from, $to)
             ->orderBy('date')
             ->get();

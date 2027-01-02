@@ -5,6 +5,10 @@
     use LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting;
     use LaveroAdmin\Admin\Analytics\Support\AnalyticsUi;
 
+    $ymEnabled = $yandexEnabled ?? AnalyticsSetting::isProviderEnabled('yandex');
+    $gaEnabled = $googleEnabled ?? AnalyticsSetting::isProviderEnabled('google');
+    $bothEnabled = $ymEnabled && $gaEnabled;
+
     $kpis = $data['kpis'];
     $deltas = $data['deltas'];
     $ym = $data['yandex'];
@@ -174,20 +178,26 @@
     {{-- Provider status strip --}}
     <div class="anl-status-strip mb-3 small">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="badge {{ $yandexConfigured ? 'anl-badge-ym' : 'anl-badge-neutral' }}">
-                YM: {{ $yandexConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
-            </span>
-            <span class="badge {{ $googleConfigured ? 'anl-badge-ga' : 'anl-badge-neutral' }}">
-                GA4: {{ $googleConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
-            </span>
-            @if($data['has_ym'] && $data['has_ga'])
+            @if($ymEnabled)
+                <span class="badge {{ $yandexConfigured ? 'anl-badge-ym' : 'anl-badge-neutral' }}">
+                    YM: {{ $yandexConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
+                </span>
+            @endif
+            @if($gaEnabled)
+                <span class="badge {{ $googleConfigured ? 'anl-badge-ga' : 'anl-badge-neutral' }}">
+                    GA4: {{ $googleConfigured ? trans('lavero-admin-analytics::analytics.connected') : trans('lavero-admin-analytics::analytics.not_configured') }}
+                </span>
+            @endif
+            @if($bothEnabled && $data['has_ym'] && $data['has_ga'])
                 <span class="badge {{ $data['discrepancy'] >= $discrepancyThreshold ? 'anl-badge-warn' : 'anl-badge-neutral' }}">
                     {{ trans('lavero-admin-analytics::analytics.discrepancy_badge', ['pct' => $data['discrepancy']]) }}
                 </span>
             @endif
-            <span id="anl-realtime-pill" class="badge anl-badge-up d-none">
-                <i class="icon-signal me-1"></i><span id="anl-realtime-count">0</span> {{ trans('lavero-admin-analytics::analytics.online_now') }}
-            </span>
+            @if($gaEnabled && $googleConfigured)
+                <span id="anl-realtime-pill" class="badge anl-badge-up d-none">
+                    <i class="icon-signal me-1"></i><span id="anl-realtime-count">0</span> {{ trans('lavero-admin-analytics::analytics.online_now') }}
+                </span>
+            @endif
         </div>
         <div class="text-muted tabular-nums">
             @if($data['last_sync'])
@@ -209,10 +219,14 @@
                 </div>
                 <div class="anl-kpi__spark">{!! AnalyticsUi::sparklineSvg($data['series']['combined_visits'] ?? [], 150, 28, '#10B981') !!}</div>
                 <div class="anl-kpi__meta">
-                    <span class="d-inline-flex align-items-center gap-1 tabular-nums">
-                        <span class="anl-legend-dot anl-dot-ym m-0"></span>{{ AnalyticsUi::formatInt($ym['visits']) }}
-                        <span class="anl-legend-dot anl-dot-ga ms-1 me-0"></span>{{ AnalyticsUi::formatInt($ga['visits']) }}
-                    </span>
+                    @if($bothEnabled)
+                        <span class="d-inline-flex align-items-center gap-1 tabular-nums">
+                            <span class="anl-legend-dot anl-dot-ym m-0"></span>{{ AnalyticsUi::formatInt($ym['visits']) }}
+                            <span class="anl-legend-dot anl-dot-ga ms-1 me-0"></span>{{ AnalyticsUi::formatInt($ga['visits']) }}
+                        </span>
+                    @else
+                        <span class="tabular-nums">{{ trans('lavero-admin-analytics::analytics.prev_short') }}: {{ AnalyticsUi::formatInt($data['prev_kpis']['visits'] ?? 0) }}</span>
+                    @endif
                     {!! AnalyticsUi::deltaBadge($deltas['visits']) !!}
                 </div>
             </div>
@@ -363,7 +377,9 @@
             <div class="card anl-card h-100">
                 <div class="card-header">
                     <span class="anl-card-head-title"><i class="icon-heartbeat text-success"></i>{{ trans('lavero-admin-analytics::analytics.site_health') }}</span>
-                    <a href="{{ route('analytics.compare') }}" class="btn btn-xs btn-outline-secondary">{{ trans('lavero-admin-analytics::analytics.menu_compare') }} &rarr;</a>
+                    @if($bothEnabled)
+                        <a href="{{ route('analytics.compare') }}" class="btn btn-xs btn-outline-secondary">{{ trans('lavero-admin-analytics::analytics.menu_compare') }} &rarr;</a>
+                    @endif
                 </div>
                 <div class="card-body">
                     <div class="d-flex flex-wrap align-items-center gap-3 mb-3 pb-3 border-bottom">
@@ -379,21 +395,23 @@
                         </div>
                         <div class="min-w-0 flex-grow-1">
                             <div class="fw-semibold fs-6">{{ trans('lavero-admin-analytics::analytics.health_grade_' . $health['grade']) }}</div>
-                            <div class="small text-muted">{{ trans('lavero-admin-analytics::analytics.health_desc') }}</div>
+                            <div class="small text-muted">{{ trans($bothEnabled ? 'lavero-admin-analytics::analytics.health_desc' : 'lavero-admin-analytics::analytics.health_desc_single') }}</div>
                         </div>
                     </div>
 
                     @if(!empty($health['components']))
                         <div class="anl-health-bars mb-3 pb-3 border-bottom">
                             @foreach($healthBars as $hb)
+                                @continue(!array_key_exists($hb['key'], $health['components']))
                                 @php
                                     $val = (int) ($health['components'][$hb['key']] ?? 0);
-                                    $pct = $hb['max'] > 0 ? ($val / $hb['max']) * 100 : 0;
+                                    $maxVal = (int) ($health['max_components'][$hb['key']] ?? $hb['max']);
+                                    $pct = $maxVal > 0 ? ($val / $maxVal) * 100 : 0;
                                 @endphp
                                 <div class="anl-health-bar-row">
                                     <span class="text-muted text-truncate">{{ trans('lavero-admin-analytics::analytics.health_comp_' . $hb['key']) }}</span>
                                     {!! AnalyticsUi::barTrack($pct, $hb['color']) !!}
-                                    <span class="text-end fw-semibold tabular-nums">{{ $val }}/{{ $hb['max'] }}</span>
+                                    <span class="text-end fw-semibold tabular-nums">{{ $val }}/{{ $maxVal }}</span>
                                 </div>
                             @endforeach
                         </div>
@@ -432,7 +450,7 @@
                         <span>{{ trans('lavero-admin-analytics::analytics.returning_visitors') }}: <strong>{{ AnalyticsUi::formatInt($nr['returning'] ?? 0) }}</strong></span>
                     </div>
 
-                    @if($data['has_ym'] && $data['has_ga'])
+                    @if($bothEnabled && $data['has_ym'] && $data['has_ga'])
                         <div class="mt-3 pt-2 border-top">
                             <div class="d-flex justify-content-between small mb-1 tabular-nums">
                                 <span class="text-muted">{{ trans('lavero-admin-analytics::analytics.provider_share') }}</span>
@@ -496,8 +514,10 @@
                         <tr>
                             <th data-anl-sort="text">{{ trans('lavero-admin-analytics::analytics.page_path') }}</th>
                             <th class="text-end" data-anl-sort="num" style="min-width:130px;">{{ trans('lavero-admin-analytics::analytics.kpi_pageviews') }}</th>
-                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
-                            <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
+                            @if($bothEnabled)
+                                <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ym"></span>YM</th>
+                                <th class="text-end" data-anl-sort="num"><span class="anl-legend-dot anl-dot-ga"></span>GA4</th>
+                            @endif
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_bounce_rate') }}</th>
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_duration') }}</th>
                             <th class="text-end" data-anl-sort="num">{{ trans('lavero-admin-analytics::analytics.kpi_conversions') }}</th>
@@ -523,8 +543,10 @@
                                     <div class="fw-semibold mb-1">{{ AnalyticsUi::formatInt($pv) }}</div>
                                     {!! AnalyticsUi::barTrack($pvPct, '#10B981') !!}
                                 </td>
-                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $page['ym_pageviews'] }}">{{ AnalyticsUi::formatInt($page['ym_pageviews']) }}</td>
-                                <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $page['ga_pageviews'] }}">{{ AnalyticsUi::formatInt($page['ga_pageviews']) }}</td>
+                                @if($bothEnabled)
+                                    <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $page['ym_pageviews'] }}">{{ AnalyticsUi::formatInt($page['ym_pageviews']) }}</td>
+                                    <td class="text-end text-muted tabular-nums" data-anl-val="{{ (int) $page['ga_pageviews'] }}">{{ AnalyticsUi::formatInt($page['ga_pageviews']) }}</td>
+                                @endif
                                 <td class="text-end tabular-nums" data-anl-val="{{ (float) $page['bounce_rate'] }}">
                                     <span class="badge {{ $page['bounce_rate'] >= $highBounceThreshold ? 'anl-badge-down' : 'anl-badge-neutral' }}">
                                         {{ AnalyticsUi::formatPercent($page['bounce_rate']) }}
@@ -574,7 +596,7 @@
         });
     }
 
-    @if($googleConfigured)
+    @if($gaEnabled && $googleConfigured)
     fetch(@json(route('analytics.realtime')), { headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (rt) {

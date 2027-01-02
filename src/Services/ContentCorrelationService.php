@@ -390,9 +390,11 @@ class ContentCorrelationService
         $modelType = null;
         $modelId = null;
 
-        if ($this->tableExists((new AnalyticsPageMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (!empty($enabledProviders) && $this->tableExists((new AnalyticsPageMetric())->getTable())) {
             $rows = AnalyticsPageMetric::query()
                 ->where('path_hash', $hash)
+                ->whereIn('provider', $enabledProviders)
                 ->forPeriod($period['from'], $period['to'])
                 ->orderBy('date')
                 ->get();
@@ -448,7 +450,7 @@ class ContentCorrelationService
             'combined'    => $combTotal,
             'yandex'      => $ymTotal,
             'google'      => $gaTotal,
-            'discrepancy' => ($ymTotal['pageviews'] > 0 && $gaTotal['pageviews'] > 0)
+            'discrepancy' => (AnalyticsSetting::hasBothProviders() && $ymTotal['pageviews'] > 0 && $gaTotal['pageviews'] > 0)
                 ? CombinedMetricsService::discrepancyPercent($ymTotal['pageviews'], $gaTotal['pageviews'])
                 : 0.0,
             'series'      => [
@@ -507,7 +509,8 @@ class ContentCorrelationService
     public function preloadStatsForModels(iterable $models, int $days = 30): array
     {
         $stats = [];
-        if (!$this->tableExists((new AnalyticsPageMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (empty($enabledProviders) || !$this->tableExists((new AnalyticsPageMetric())->getTable())) {
             return $stats;
         }
 
@@ -533,6 +536,7 @@ class ContentCorrelationService
 
         $rows = AnalyticsPageMetric::query()
             ->whereIn('path_hash', array_keys($hashToKey))
+            ->whereIn('provider', $enabledProviders)
             ->forPeriod($from, $to)
             ->get();
 
@@ -612,11 +616,15 @@ class ContentCorrelationService
      */
     protected function aggregatePagesByHash(string $from, string $to): array
     {
-        if (!$this->tableExists((new AnalyticsPageMetric())->getTable())) {
+        $enabledProviders = AnalyticsSetting::enabledProviders();
+        if (empty($enabledProviders) || !$this->tableExists((new AnalyticsPageMetric())->getTable())) {
             return [];
         }
 
-        $rows = AnalyticsPageMetric::query()->forPeriod($from, $to)->get();
+        $rows = AnalyticsPageMetric::query()
+            ->whereIn('provider', $enabledProviders)
+            ->forPeriod($from, $to)
+            ->get();
         $result = [];
 
         foreach ($rows as $row) {

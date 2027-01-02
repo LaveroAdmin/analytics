@@ -6,8 +6,9 @@
     $showStrategy = $showStrategy ?? true;
     $exportUrl = $exportUrl ?? null;
     $lastSyncMeta = $lastSyncMeta ?? null;
+    $bothEnabled = \LaveroAdmin\Admin\Analytics\Models\AnalyticsSetting::hasBothProviders();
     $presets = [7, 14, 30, 90, 365];
-    $baseQuery = request()->except(['preset', 'from', 'to', 'strategy']);
+    $baseQuery = request()->except($bothEnabled ? ['preset', 'from', 'to', 'strategy'] : ['preset', 'from', 'to', 'strategy', 'mode']);
 @endphp
 
 <div class="la-toolbar anl-toolbar">
@@ -37,7 +38,7 @@
         </div>
 
         <div class="la-toolbar-group anl-toolbar-group">
-            @if($showModes)
+            @if($showModes && $bothEnabled)
                 <div class="la-segmented anl-btn-group-full" role="group" aria-label="Provider Mode">
                     <a href="{{ url()->current() . '?' . http_build_query(array_merge(request()->all(), ['mode' => 'combined'])) }}"
                        class="la-segmented__item {{ $activeMode === 'combined' ? 'is-active' : '' }}"@if($activeMode === 'combined') aria-current="page"@endif>
@@ -59,7 +60,7 @@
             @endif
 
             <div class="anl-toolbar-actions d-flex flex-wrap align-items-center gap-2">
-                @if($showStrategy)
+                @if($showStrategy && $bothEnabled)
                     <select name="strategy" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()" title="{{ trans('lavero-admin-analytics::analytics.strategy_label') }}">
                         <option value="smart" @selected($activeStrategy === 'smart')>{{ trans('lavero-admin-analytics::analytics.strategy_smart') }}</option>
                         <option value="average" @selected($activeStrategy === 'average')>{{ trans('lavero-admin-analytics::analytics.strategy_average') }}</option>
